@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "winefox.maiddriver.mixin.diorama",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "winefox.maiddriver.mixin.plugin.DioramaMixinPlugin",
+  "mixins": [],
+  "client": [
+    "DioramaMapScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

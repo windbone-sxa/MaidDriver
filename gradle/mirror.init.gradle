@@ -1,0 +1,23 @@
+// 国内网络加速用的 Gradle init script（不修改工程 build.gradle）。
+// 用法：gradle.bat -I gradle/mirror.init.gradle build
+//
+// maven.minecraftforge.net 在国内经常超时；BMCLAPI 提供同路径的 Forge Maven 镜像。
+// 这里把镜像仓库插到最前，原 forge 仓库保留为兜底。
+def MIRROR = 'https://bmclapi2.bangbang93.com/maven'
+
+allprojects {
+    buildscript {
+        repositories {
+            maven {
+                name = 'bmclapi-buildscript'
+                url = MIRROR
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'bmclapi'
+            url = MIRROR
+        }
+    }
+}

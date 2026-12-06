@@ -1,0 +1,11 @@
+# Disable autocrlf on generated files, they always generate with LF
+# Add any extra files or paths here to make git stop saying they
+# are changed when only line endings change.
+src/generated/**/.cache/cache text eol=lf
+src/generated/**/*.json text eol=lf
+
+# 不要把 Gradle Wrapper 的脚本算进语言统计（GitHub Linguist）
+gradlew     linguist-vendored
+gradlew.bat linguist-vendored
+# 仓库里没有 PowerShell 脚本（历史上 tools/*.ps1 已删除），这里再加一道保险
+*.ps1 linguist-vendored
