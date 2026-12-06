@@ -27,12 +27,12 @@ public final class ServerDestinations {
             return;
         }
         if (!player.level().dimension().location().equals(dimension)) {
-            player.displayClientMessage(Component.translatable("message.winefox_maid_driver.wrong_dimension"), true);
+            player.displayClientMessage(Component.translatable("message.maid_driver.wrong_dimension"), true);
             return;
         }
         EntityMaid maid = MaidTransportService.findMaidForPlayer(player.serverLevel(), player);
         if (maid == null) {
-            player.displayClientMessage(Component.translatable("message.winefox_maid_driver.no_maid"), true);
+            player.displayClientMessage(Component.translatable("message.maid_driver.no_maid"), true);
             return;
         }
         int blockX = Mth.floor(x);
@@ -43,15 +43,15 @@ public final class ServerDestinations {
         MaidTransportService.PlanResult result = MaidTransportService.planDestination(player, maid, destination);
         switch (result) {
             case STARTED -> player.displayClientMessage(
-                    Component.translatable("message.winefox_maid_driver.started", label), true);
+                    Component.translatable("message.maid_driver.started", label), true);
             case QUEUED -> player.displayClientMessage(
-                    Component.translatable("message.winefox_maid_driver.queued", label), true);
+                    Component.translatable("message.maid_driver.queued", label), true);
             case UPDATED -> player.displayClientMessage(
-                    Component.translatable("message.winefox_maid_driver.destination_updated"), true);
+                    Component.translatable("message.maid_driver.destination_updated"), true);
             case BUSY -> player.displayClientMessage(
-                    Component.translatable("message.winefox_maid_driver.busy"), true);
+                    Component.translatable("message.maid_driver.busy"), true);
             case WRONG_DIMENSION -> player.displayClientMessage(
-                    Component.translatable("message.winefox_maid_driver.wrong_dimension"), true);
+                    Component.translatable("message.maid_driver.wrong_dimension"), true);
         }
         MaidDriverMod.LOGGER.info("[Maid Driver] {} -> destination {} for maid {} ({})",
                 player.getGameProfile().getName(), destination, maid.getUUID(), result);

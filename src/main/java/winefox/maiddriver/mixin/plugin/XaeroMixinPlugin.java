@@ -22,7 +22,7 @@ public final class XaeroMixinPlugin implements IMixinConfigPlugin {
     /** Xaero 世界地图主界面；用它的类资源判断「装没装」。 */
     private static final String TARGET_RESOURCE = "xaero/map/gui/GuiMap.class";
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("winefox_maid_driver");
+    private static final Logger LOGGER = LoggerFactory.getLogger("maid_driver");
 
     @Override
     public void onLoad(String mixinPackage) {

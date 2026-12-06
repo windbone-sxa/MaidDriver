@@ -26,7 +26,7 @@ public final class MaidRightClickOption extends RightClickOption {
 
     public MaidRightClickOption(int index, IRightClickableElement target, ResourceKey<Level> dimension,
                                 int blockX, int blockY, int blockZ, String label) {
-        super("xaero.winefox_maid_driver.set_destination", index, target);
+        super("xaero.maid_driver.set_destination", index, target);
         this.dimension = dimension;
         this.blockX = blockX;
         this.blockY = blockY;

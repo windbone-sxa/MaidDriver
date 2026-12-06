@@ -40,7 +40,7 @@ public final class MaidTransportService {
     /** 找代驾女仆的搜索半径。 */
     private static final double MAID_SEARCH_RADIUS = 96.0D;
     /** 玩家已上扫帚、但女仆还没上来时提示一次（避免每 tick 刷屏）。 */
-    private static final String MSG_WAITING_MAID = "message.winefox_maid_driver.waiting_maid";
+    private static final String MSG_WAITING_MAID = "message.maid_driver.waiting_maid";
 
     private MaidTransportService() {
     }
@@ -197,7 +197,7 @@ public final class MaidTransportService {
         if (!TaskDrive.UID.equals(maid.getTask().getUid())) {
             // 工作被切走了（玩家在女仆 GUI 里换了工作）：代驾立刻结束，扫帚还回去
             stopTrip(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.job_changed"));
+                    Component.translatable("message.maid_driver.job_changed"));
             return;
         }
         switch (data.phase()) {
@@ -214,7 +214,7 @@ public final class MaidTransportService {
         if (data.dimension() != null && !data.dimension().equals(level.dimension().location())) {
             // 女仆被带去了别的维度，这趟不可能飞了
             abortTrip(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.wrong_dimension"));
+                    Component.translatable("message.maid_driver.wrong_dimension"));
             return;
         }
         if (rider == null || !rider.isAlive() || rider.level() != level) {
@@ -236,13 +236,13 @@ public final class MaidTransportService {
         EntityBroom broom = MaidFlightService.findBroom(level, maid, data);
         if (broom == null) {
             abortTrip(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.broom_missing"));
+                    Component.translatable("message.maid_driver.broom_missing"));
             return;
         }
         BlockPos anchor = data.destinationAnchor();
         if (anchor == null) {
             handOverToPlayer(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.destination_cleared"));
+                    Component.translatable("message.maid_driver.destination_cleared"));
             return;
         }
         if (rider == null || !rider.isAlive() || rider.level() != level) {
@@ -253,7 +253,7 @@ public final class MaidTransportService {
         if (!broom.getPassengers().contains(rider)) {
             // 玩家按 C 中途下了扫帚：结束导航（扫帚与女仆都还给他，不再抢驾驶）
             abortTrip(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.trip_interrupted"));
+                    Component.translatable("message.maid_driver.trip_interrupted"));
             return;
         }
         // 导航中**按下** Shift → 停止导航：扫帚原地停住、控制权交还玩家（想继续就重新设目的地）。
@@ -268,7 +268,7 @@ public final class MaidTransportService {
         if (shiftPressed) {
             MaidDriverMod.LOGGER.info("[Maid Driver] shift pressed, stopping navigation (maid={})", maid.getUUID());
             stopTrip(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.stopped"));
+                    Component.translatable("message.maid_driver.stopped"));
             return;
         }
 
@@ -278,11 +278,11 @@ public final class MaidTransportService {
         if (result == MaidFlightService.TickResult.LANDED) {
             BlockPos landing = data.landing() == null ? anchor : data.landing();
             handOverToPlayer(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.arrived",
+                    Component.translatable("message.maid_driver.arrived",
                             landing.getX() + ", " + landing.getY() + ", " + landing.getZ()));
             if (rider.isAlive()) {
                 rider.displayClientMessage(
-                        Component.translatable("message.winefox_maid_driver.control_returned"), true);
+                        Component.translatable("message.maid_driver.control_returned"), true);
             }
         } else if (result == MaidFlightService.TickResult.ARRIVED_ABOVE_DESTINATION) {
             // 目的地附近没有安全落点：**已经照常飞到目的地上方**，此时才把控制权交还玩家自己降落
@@ -290,15 +290,15 @@ public final class MaidTransportService {
             String where = above == null ? "-"
                     : above.getX() + ", " + above.getY() + ", " + above.getZ();
             handOverToPlayer(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.arrived_no_landing", where));
+                    Component.translatable("message.maid_driver.arrived_no_landing", where));
         } else if (result == MaidFlightService.TickResult.BLOCKED) {
             // 前后左右上下都被挡住（山洞/密闭空间里没有出路）：交还控制权，别把趟次卡死
             MaidFlightService.hover(level, maid, data);
             handOverToPlayer(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.blocked"));
+                    Component.translatable("message.maid_driver.blocked"));
         } else if (result == MaidFlightService.TickResult.NO_BROOM) {
             abortTrip(level, maid, data, rider,
-                    Component.translatable("message.winefox_maid_driver.broom_missing"));
+                    Component.translatable("message.maid_driver.broom_missing"));
         }
     }
 
@@ -360,11 +360,11 @@ public final class MaidTransportService {
         }
         EntityMaid maid = tripMaidOf(level, player);
         if (maid == null) {
-            player.displayClientMessage(Component.translatable("message.winefox_maid_driver.no_maid"), true);
+            player.displayClientMessage(Component.translatable("message.maid_driver.no_maid"), true);
             return;
         }
         DriveData.Data data = DriveData.get(maid);
-        Component cleared = Component.translatable("message.winefox_maid_driver.destination_cleared");
+        Component cleared = Component.translatable("message.maid_driver.destination_cleared");
         if (!data.activeTrip()) {
             player.displayClientMessage(cleared, true);
             return;

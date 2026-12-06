@@ -113,7 +113,7 @@ public final class CompassNavHook {
             graphics.fill(x, y, x + 1, y + BUTTON_HEIGHT, 0xFFA0A0A0);
             graphics.fill(x + BUTTON_WIDTH - 1, y, x + BUTTON_WIDTH, y + BUTTON_HEIGHT, 0xFFA0A0A0);
 
-            Component label = Component.translatable("button.winefox_maid_driver.navigate_here");
+            Component label = Component.translatable("button.maid_driver.navigate_here");
             var font = Minecraft.getInstance().font;
             int textWidth = font.width(label);
             graphics.drawString(font, label, x + (BUTTON_WIDTH - textWidth) / 2, y + 6, 0xFFFFFFFF, false);

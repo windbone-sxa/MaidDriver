@@ -79,7 +79,7 @@ public final class TaskDrive implements IMaidTask {
 
     @Override
     public List<Pair<String, Predicate<EntityMaid>>> getEnableConditionDesc(EntityMaid maid) {
-        return List.of(Pair.of("task.winefox_maid_driver.drive.condition.broom",
+        return List.of(Pair.of("task.maid_driver.drive.condition.broom",
                 m -> m.getOwnerUUID() != null));
     }
 

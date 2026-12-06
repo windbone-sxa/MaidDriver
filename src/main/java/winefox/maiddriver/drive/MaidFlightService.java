@@ -76,7 +76,7 @@ public final class MaidFlightService {
     private static final double ABOVE_DESTINATION_ARRIVAL = 1.5D;
     /** 飞行途中保持区块加载。 */
     private static final TicketType<UUID> FLIGHT_TICKET =
-            TicketType.create("winefox_maid_driver_flight", UUID::compareTo, 40);
+            TicketType.create("maid_driver_flight", UUID::compareTo, 40);
     /** 脱困最多连续抬升格数。 */
     private static final int MAX_ESCAPE_STEPS = 24;
     /** 脱困每次抬升格数。 */

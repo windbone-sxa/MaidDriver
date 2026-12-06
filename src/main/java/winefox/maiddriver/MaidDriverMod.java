@@ -23,8 +23,8 @@ import winefox.maiddriver.server.MaidDriverCommands;
  */
 @Mod(MaidDriverMod.MOD_ID)
 public final class MaidDriverMod {
-    public static final String MOD_ID = "winefox_maid_driver";
-    public static final Logger LOGGER = LoggerFactory.getLogger("winefox_maid_driver");
+    public static final String MOD_ID = "maid_driver";
+    public static final Logger LOGGER = LoggerFactory.getLogger("maid_driver");
 
     public MaidDriverMod() {
         // 触摸一次事件总线，确保 mod 构造期完成初始化（后续如需注册事件在这里加）

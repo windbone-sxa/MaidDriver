@@ -23,7 +23,7 @@ public final class DioramaMixinPlugin implements IMixinConfigPlugin {
     /** Diorama 世界地图界面；拿它的类资源判断「装没装 Diorama」。 */
     private static final String TARGET_RESOURCE = "dev/diorama/MapScreen.class";
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("winefox_maid_driver");
+    private static final Logger LOGGER = LoggerFactory.getLogger("maid_driver");
 
     @Override
     public void onLoad(String mixinPackage) {

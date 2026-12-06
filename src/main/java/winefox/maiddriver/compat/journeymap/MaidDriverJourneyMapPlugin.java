@@ -29,7 +29,7 @@ import winefox.maiddriver.client.ClientDestinations;
  */
 @JourneyMapPlugin(apiVersion = "2.0.0", dependencies = {}, require = false)
 public final class MaidDriverJourneyMapPlugin implements IClientPlugin {
-    private static final String LABEL_KEY = "menu.winefox_maid_driver.set_destination";
+    private static final String LABEL_KEY = "menu.maid_driver.set_destination";
 
     @Override
     public String getModId() {

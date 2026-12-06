@@ -56,7 +56,7 @@ public final class MaidDriverCommands {
                             maid -> TaskDrive.UID.equals(maid.getTask().getUid()));
                     if (maids.isEmpty()) {
                         ctx.getSource().sendSuccess(
-                                () -> Component.translatable("message.winefox_maid_driver.no_maid"), false);
+                                () -> Component.translatable("message.maid_driver.no_maid"), false);
                         return 0;
                     }
                     for (EntityMaid maid : maids) {

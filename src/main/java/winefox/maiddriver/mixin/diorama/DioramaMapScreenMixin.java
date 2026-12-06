@@ -53,7 +53,7 @@ public abstract class DioramaMapScreenMixin {
         BlockPos destination = target;
         String shownDimension = dimensionOf((MapScreen) (Object) this);
         items.add(MapMenu.Item.action(
-                Component.translatable("menu.winefox_maid_driver.set_destination"),
+                Component.translatable("menu.maid_driver.set_destination"),
                 true,
                 () -> {
                     ResourceLocation dimension = parseDimension(shownDimension);
@@ -86,7 +86,7 @@ public abstract class DioramaMapScreenMixin {
         String dimensionId = source.dimension;
         String name = source.name == null ? "" : source.name;
         items.add(MapMenu.Item.action(
-                Component.translatable("menu.winefox_maid_driver.set_destination"),
+                Component.translatable("menu.maid_driver.set_destination"),
                 true,
                 () -> {
                     ResourceLocation dimension = parseDimension(dimensionId);
