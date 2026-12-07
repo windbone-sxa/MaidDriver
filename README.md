@@ -2,7 +2,7 @@
 
 给《车万女仆》加一个「代驾」工作：**骑上魔理沙的扫帚，设置目的地后由女仆接管导航送玩家到目的地。**
 
-![maid_driver](MaidDriver.png)
+![maid_driver](image/MaidDriver.png)
 
 - Minecraft **1.20.1** / Forge **47.x** / Java **17**
 - 需要：**车万女仆 (Touhou Little Maid) 1.5.3+**
