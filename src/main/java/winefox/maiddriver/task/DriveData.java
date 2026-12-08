@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import winefox.maiddriver.MaidDriverMod;
+import winefox.maiddriver.drive.FlightPilot;
 
 /**
  * 「代驾」任务数据 + 状态机。
@@ -178,6 +179,17 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
         private int rejectedLandings;
         private int landingFailures;
         private long startGameTime;
+        private FlightPilot flightPilot;
+
+        /** 方向缓存与脱困窗口只在服务端飞行期间使用。 */
+        public FlightPilot flightPilot() {
+            if (this.flightPilot == null) this.flightPilot = new FlightPilot();
+            return this.flightPilot;
+        }
+
+        public void resetFlightPilot() {
+            this.flightPilot = null;
+        }
 
         public Phase phase() {
             return this.phase;
@@ -309,6 +321,7 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             this.landed = false;
             this.landingUnavailable = false;
             this.warningSent = false;
+            this.flightPilot = null;
             this.shiftHeld = true;
             this.avoidSide = 0;
             this.blockedTicks = 0;
@@ -382,6 +395,7 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             this.landed = false;
             this.landingUnavailable = false;
             this.warningSent = false;
+            this.flightPilot = null;
             this.shiftHeld = true;
             this.avoidSide = 0;
             this.blockedTicks = 0;

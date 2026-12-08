@@ -2,7 +2,9 @@ package winefox.maiddriver;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +31,7 @@ public final class MaidDriverMod {
     public MaidDriverMod() {
         // 触摸一次事件总线，确保 mod 构造期完成初始化（后续如需注册事件在这里加）
         FMLJavaModLoadingContext.get().getModEventBus();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, MaidDriverConfig.SPEC);
         NetworkHandler.register();
         MinecraftForge.EVENT_BUS.register(MaidDriverCommands.class);
         LOGGER.info("[Maid Driver] loaded");

@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import winefox.maiddriver.MaidDriverMod;
-import winefox.maiddriver.drive.FlightStandLocator;
 import winefox.maiddriver.drive.MaidFlightService;
 import winefox.maiddriver.task.DriveData;
 import winefox.maiddriver.task.TaskDrive;
@@ -69,8 +68,8 @@ public final class MaidTransportService {
         if (!(player.level() instanceof ServerLevel level)) {
             return PlanResult.WRONG_DIMENSION;
         }
-        BlockPos anchor = FlightStandLocator.surfaceAnchor(level, requestedDestination,
-                (int) Math.floor(player.getY()));
+        // 保留目标原始高度；飞近后才读地形，避免把下界或洞内坐标改成基岩顶。
+        BlockPos anchor = requestedDestination.immutable();
 
         DriveData.Data data = DriveData.get(maid);
         if (data.activeTrip()) {
@@ -84,8 +83,6 @@ public final class MaidTransportService {
         data.begin(player.getUUID(), level.dimension().location(), anchor);
         data.startGameTime(level.getGameTime());
         DriveData.set(maid, data);
-        // 目的地那片区块先挂上票，等真的起飞时它已经加载好了
-        MaidFlightService.preloadArea(level, anchor, 12, maid.getUUID());
         MaidDriverMod.LOGGER.info("[Maid Driver] destination queued: player={} maid={} dest={}",
                 player.getGameProfile().getName(), maid.getUUID(), anchor);
         return tryBeginNavigation(level, maid, data, player) ? PlanResult.STARTED : PlanResult.QUEUED;
@@ -106,11 +103,9 @@ public final class MaidTransportService {
         data.landingUnavailable(false);
         data.warningSent(false);
         data.shiftHeld(true);
-        data.avoidSide(0);
-        data.blockedTicks(0);
+        data.resetFlightPilot();
         data.startGameTime(level.getGameTime());
         DriveData.set(maid, data);
-        MaidFlightService.preloadArea(level, anchor, 12, maid.getUUID());
         // 目的地是在「还没上扫帚」的时候改的：如果这时已经上机，就立刻起飞
         boolean started = data.phase() == DriveData.Phase.WAITING_BOARD
                 && tryBeginNavigation(level, maid, data, rider);
@@ -138,9 +133,6 @@ public final class MaidTransportService {
         if (broom == null) {
             return false;
         }
-        // 现在目的地区块多半已经加载，按真实地表重算一次锚点（排队时可能还没加载，Y 是估的）
-        BlockPos refreshed = FlightStandLocator.surfaceAnchor(level, anchor, anchor.getY());
-        data.destinationAnchor(refreshed);
         data.destination(null);
         data.landing(null);
         data.cruiseY(0);
@@ -155,11 +147,10 @@ public final class MaidTransportService {
         data.startGameTime(level.getGameTime());
         data.setPhase(DriveData.Phase.NAVIGATING);
         DriveData.set(maid, data);
-        MaidFlightService.preloadArea(level, refreshed, 12, maid.getUUID());
         // 立刻打开自动驾驶（乘客都在扫帚上，不需要再等一个 tick）
         MaidFlightService.ensureMounted(maid, broom, data);
         MaidDriverMod.LOGGER.info("[Maid Driver] navigation started: rider={} maid={} broom={} dest={}",
-                rider.getGameProfile().getName(), maid.getUUID(), broom.getUUID(), refreshed);
+                rider.getGameProfile().getName(), maid.getUUID(), broom.getUUID(), anchor);
         return true;
     }
 
@@ -269,7 +260,6 @@ public final class MaidTransportService {
             return;
         }
 
-        MaidFlightService.ensureMounted(maid, broom, data);
         MaidFlightService.TickResult result =
                 MaidFlightService.tick(level, maid, data, Vec3.atCenterOf(anchor));
         if (result == MaidFlightService.TickResult.LANDED) {
@@ -293,6 +283,9 @@ public final class MaidTransportService {
             MaidFlightService.hover(level, maid, data);
             handOverToPlayer(level, maid, data, rider,
                     Component.translatable("message.maid_driver.blocked"));
+        } else if (result == MaidFlightService.TickResult.UNLOADED) {
+            handOverToPlayer(level, maid, data, rider,
+                    Component.translatable("message.maid_driver.flight_unloaded"));
         } else if (result == MaidFlightService.TickResult.NO_BROOM) {
             abortTrip(level, maid, data, rider,
                     Component.translatable("message.maid_driver.broom_missing"));

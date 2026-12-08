@@ -162,3 +162,11 @@ publishing {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// 不新增测试库；离线 build 同时执行飞行算法回归。
+tasks.register('flightRegression', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'winefox.maiddriver.drive.FlightRegression'
+}
+tasks.named('check') { dependsOn flightRegression }

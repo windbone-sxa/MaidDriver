@@ -33,6 +33,18 @@ import net.minecraft.world.phys.Vec3;
 public final class FlightStandLocator {
     /** 落点搜索内半径。 */
     public static final int LANDING_MIN_RADIUS = 4;
+    private static final List<BlockPos> LANDING_OFFSETS = List.copyOf(surfaceCandidates(BlockPos.ZERO, 0, 12, (x, z) -> 0)
+            .stream().sorted(Comparator.<BlockPos>comparingDouble(pos -> pos.distSqr(BlockPos.ZERO))
+                    .thenComparingLong(BlockPos::asLong)).toList());
+
+    @Nullable
+    static BlockPos landingOffset(int index) {
+        return index < LANDING_OFFSETS.size() ? LANDING_OFFSETS.get(index) : null;
+    }
+
+    static boolean landingColumnLoaded(ServerLevel level, BlockPos column) {
+        return footprintLoaded(level, column);
+    }
     /** 安全柱高度。 */
     private static final int VERTICAL_CLEARANCE = 12;
     /** 安全柱水平半径。 */
@@ -66,13 +78,51 @@ public final class FlightStandLocator {
                 rejectedCandidates);
     }
 
+    /** 有顶世界只在指定高度附近找地面，不读代表基岩顶的地表高度。 */
+    @Nullable
+    static BlockPos findLocalLanding(ServerLevel level, BlockPos column) {
+        if (!level.dimensionType().hasCeiling()) {
+            BlockPos surface = surfaceAnchor(level, column, column.getY());
+            return isLandingSpot(level, surface) ? surface : null;
+        }
+        for (int offset = 0; offset <= 4; offset++) {
+            BlockPos lower = column.below(offset);
+            if (isLandingSpot(level, lower)) return lower;
+            if (offset > 0 && offset <= 2) {
+                BlockPos upper = column.above(offset);
+                if (isLandingSpot(level, upper)) return upper;
+            }
+        }
+        return null;
+    }
+
+    static boolean isLandingSpot(ServerLevel level, BlockPos pos) {
+        // 不再要求方圆 5×5 都平坦、上方 12 格都露天；实际进场还会扫掠完整载客碰撞箱。
+        if (pos.getY() <= level.getMinBuildHeight() || pos.getY() + 2 >= level.getMaxBuildHeight()
+                || !level.getWorldBorder().isWithinBounds(pos) || !footprintLoaded(level, pos)) return false;
+        BlockPos floor = pos.below();
+        BlockState support = level.getBlockState(floor);
+        if (!support.getFluidState().isEmpty() || !support.isSolidRender(level, floor) || !isSafePos(level, floor)) return false;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    BlockPos space = pos.offset(dx, dy, dz);
+                    // 上方只有局部台阶或突出物时，由进场的实际碰撞检查判定通道。
+                    if (dx == 0 && dz == 0 ? !isSafePos(level, space) || !isEmpty(level, space)
+                            : dy == 0 && (!isSafePos(level, space) || !isEmpty(level, space))) return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** 安全柱：露天、5×5 每格下方实心无液体、上方 12 格空。 */
     public static boolean hasSafeVerticalColumn(ServerLevel level, BlockPos standPos) {
         if (!footprintLoaded(level, standPos)) {
             return false;
         }
-        if (!level.getWorldBorder().isWithinBounds(standPos)
-                || !isSafePos(level, standPos)
+        if (standPos.getY() <= level.getMinBuildHeight() || standPos.getY() + VERTICAL_CLEARANCE >= level.getMaxBuildHeight()
+                || !level.getWorldBorder().isWithinBounds(standPos) || !isSafePos(level, standPos)
                 || !level.canSeeSky(standPos)) {
             // canSeeSky：必须是露天地表 —— 否则会落进洞穴/矿洞/树冠下（实测「卡到地里」的成因之一）
             return false;
@@ -128,8 +178,9 @@ public final class FlightStandLocator {
     public static BlockPos surfaceAnchor(ServerLevel level, BlockPos requested, int fallbackY) {
         int x = requested.getX();
         int z = requested.getZ();
-        int y = level.hasChunk(x >> 4, z >> 4)
-                ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)
+        var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        int y = chunk != null
+                ? chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1
                 : net.minecraft.util.Mth.clamp(fallbackY, level.getMinBuildHeight() + 1, level.getMaxBuildHeight() - 2);
         return new BlockPos(x, y, z);
     }
@@ -140,10 +191,10 @@ public final class FlightStandLocator {
     }
 
     private static boolean footprintLoaded(ServerLevel level, BlockPos standPos) {
-        return level.isLoaded(standPos.offset(-HORIZONTAL_CLEARANCE_RADIUS, 0, -HORIZONTAL_CLEARANCE_RADIUS))
-                && level.isLoaded(standPos.offset(-HORIZONTAL_CLEARANCE_RADIUS, 0, HORIZONTAL_CLEARANCE_RADIUS))
-                && level.isLoaded(standPos.offset(HORIZONTAL_CLEARANCE_RADIUS, 0, -HORIZONTAL_CLEARANCE_RADIUS))
-                && level.isLoaded(standPos.offset(HORIZONTAL_CLEARANCE_RADIUS, 0, HORIZONTAL_CLEARANCE_RADIUS));
+        int radius = HORIZONTAL_CLEARANCE_RADIUS + 1;
+        return FlightCollision.loaded(level, new net.minecraft.world.phys.AABB(
+                standPos.getX() - radius, standPos.getY(), standPos.getZ() - radius,
+                standPos.getX() + radius + 1, standPos.getY() + 1, standPos.getZ() + radius + 1));
     }
 
     private static List<BlockPos> candidates(ServerLevel level, BlockPos anchor, int minRadius, int maxRadius) {

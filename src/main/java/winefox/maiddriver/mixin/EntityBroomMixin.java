@@ -44,8 +44,7 @@ public abstract class EntityBroomMixin implements BroomAutopilot {
     @Override
     public boolean maidDriver$isAutopilot() {
         Entity broom = this.maidDriver$entity();
-        return broom.getEntityData().get(MAID_DRIVER_AUTOPILOT)
-                || !broom.level().isClientSide() && MaidFlightService.isAutopilotBroom(broom);
+        return broom.getEntityData().get(MAID_DRIVER_AUTOPILOT);
     }
 
     @Override
