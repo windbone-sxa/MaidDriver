@@ -18,6 +18,8 @@
   "message.maid_driver.no_maid": "No maid with the \"Chauffeur\" job nearby",
   "message.maid_driver.busy": "This maid is already driving someone else",
   "message.maid_driver.wrong_dimension": "The destination is in another dimension, the broom cannot fly there",
+  "message.maid_driver.locate_success": "Located %s (%s, %s, %s), %s blocks away, set as Chauffeur destination",
+  "message.maid_driver.locate_failed": "Could not locate target: %s",
   "button.maid_driver.navigate_here": "Navigate Here",
   "button.maid_driver.tooltip": "Let a maid with the \"Chauffeur\" job navigate to this spot (departs once you mount the broom)",
   "xaero.maid_driver.set_destination": "Set as Chauffeur Destination",

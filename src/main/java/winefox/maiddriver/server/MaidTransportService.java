@@ -55,7 +55,7 @@ public final class MaidTransportService {
         UPDATED,
         /** 这只女仆正载着别人。 */
         BUSY,
-        /** 扫帚只在主世界飞。 */
+        /** 玩家不在服务端世界里（理论上不会发生）。 */
         WRONG_DIMENSION
     }
 
@@ -67,9 +67,6 @@ public final class MaidTransportService {
      */
     public static PlanResult planDestination(ServerPlayer player, EntityMaid maid, BlockPos requestedDestination) {
         if (!(player.level() instanceof ServerLevel level)) {
-            return PlanResult.WRONG_DIMENSION;
-        }
-        if (!MaidFlightService.supportsDimension(level.dimension().location())) {
             return PlanResult.WRONG_DIMENSION;
         }
         BlockPos anchor = FlightStandLocator.surfaceAnchor(level, requestedDestination,

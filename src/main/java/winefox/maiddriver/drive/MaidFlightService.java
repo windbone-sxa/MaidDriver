@@ -6,7 +6,6 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
@@ -115,11 +114,6 @@ public final class MaidFlightService {
             MaidDriverMod.LOGGER.warn("[Maid Driver] broom {} does not implement BroomAutopilot (mixin inactive?)",
                     broom.getUUID());
         }
-    }
-
-    /** 目标维度是否支持扫帚（与参考实现一致：只主世界）。 */
-    public static boolean supportsDimension(ResourceLocation dimension) {
-        return "minecraft:overworld".equals(dimension.toString());
     }
 
     /**

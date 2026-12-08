@@ -27,14 +27,18 @@
 
 ## 命令
 
-| 命令 | 说明 |
-|------|------|
-| `/maiddriver set <x> <y> <z> [名称]` | 设目的地（`dest` 为同义命令） |
-| `/maiddriver here` | 目的地设为你的位置 |
-| `/maiddriver clear` | 取消当前代驾 |
-| `/maiddriver list` | 诊断：列出附近代驾女仆的状态 |
+| 命令 | 说明 | 权限 |
+|------|------|------|
+| `/maiddriver set <x> <y> <z> [名称]` | 设目的地（`dest` 为同义命令） | 0 |
+| `/maiddriver here` | 目的地设为你的位置 | 0 |
+| `/maiddriver clear` | 取消当前代驾 | 0 |
+| `/maiddriver list` | 诊断：列出附近代驾女仆的状态 | 0 |
+| `/maiddriver structure <结构>` | 用原版 `/locate` 定位结构后导航 | 2 |
+| `/maiddriver biome <群系>` | 定位群系后导航 | 2 |
+| `/maiddriver poi <兴趣点>` | 定位兴趣点后导航 | 2 |
 
-需要权限等级 2（单人开作弊即可）。
+`structure` / `biome` / `poi` 会在当前维度执行 `/locate`，定位后提示坐标与距离，然后直接设为代驾目的地；
+只要 `/locate` 能搜到，就能在该维度内导航过去（不跨维度）。
 
 ## 安装
 
