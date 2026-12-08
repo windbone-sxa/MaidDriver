@@ -1,8 +1,14 @@
 package winefox.maiddriver.drive;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -15,6 +21,9 @@ final class FlightCollision {
     private final Entity broom;
     private final AABB body;
     private final double broomBottom;
+    private static final Predicate<BlockState> LAVA_STATE = state -> state.getFluidState().is(FluidTags.LAVA);
+    // 缓存寿命仅一趟 tick 内的碰撞探测，流体变化会在下一 tick 重新读到。
+    private Map<LevelChunkSection, Boolean> lavaSections;
 
     FlightCollision(ServerLevel level, Entity broom) {
         this.level = level;
@@ -66,7 +75,39 @@ final class FlightCollision {
                 if (intersectsDuringMove(start, motion, obstacle)) return Result.BLOCKED;
             }
         }
-        return Result.CLEAR;
+        return crossesLava(start, swept, motion) ? Result.BLOCKED : Result.CLEAR;
+    }
+
+    private boolean crossesLava(AABB start, AABB swept, Vec3 motion) {
+        int minX = Mth.floor(swept.minX), maxX = Mth.floor(Math.nextDown(swept.maxX));
+        int minY = Mth.floor(swept.minY), maxY = Mth.floor(Math.nextDown(swept.maxY));
+        int minZ = Mth.floor(swept.minZ), maxZ = Mth.floor(Math.nextDown(swept.maxZ));
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) return true; // 保守拒绝，不查询或加载缺失区块。
+                for (int sy = minY >> 4; sy <= maxY >> 4; sy++) {
+                    LevelChunkSection section = chunk.getSection(chunk.getSectionIndexFromSectionY(sy));
+                    if (section.hasOnlyAir()) continue;
+                    if (lavaSections == null) lavaSections = new HashMap<>();
+                    if (!lavaSections.computeIfAbsent(section, current -> current.maybeHas(LAVA_STATE))) continue;
+                    for (int y = Math.max(minY, sy << 4); y <= Math.min(maxY, (sy << 4) + 15); y++) {
+                        for (int z = Math.max(minZ, cz << 4); z <= Math.min(maxZ, (cz << 4) + 15); z++) {
+                            for (int x = Math.max(minX, cx << 4); x <= Math.min(maxX, (cx << 4) + 15); x++) {
+                                if (section.getFluidState(x & 15, y & 15, z & 15).is(FluidTags.LAVA)
+                                        && intersectsLavaCell(start, motion, x, y, z)) return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 流动岩浆没有实体碰撞形状；按整格危险区处理，给不规则流柱留净空。 */
+    static boolean intersectsLavaCell(AABB body, Vec3 motion, int x, int y, int z) {
+        return intersectsDuringMove(body, motion, new AABB(x, y, z, x + 1, y + 1, z + 1));
     }
 
     static boolean loaded(ServerLevel level, AABB box) {

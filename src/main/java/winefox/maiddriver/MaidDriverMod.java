@@ -20,7 +20,7 @@ import winefox.maiddriver.server.MaidDriverCommands;
  *   <li>玩家放下「魔理沙的扫帚」并骑上去，女仆会按 TLM 原版逻辑自动坐上后座；</li>
  *   <li>两人都在扫帚上之后，女仆接管导航飞向设定的目的地，落地后把扫帚控制权交还玩家；</li>
  *   <li>目的地来源：Xaero 世界地图路径点右键、探险者指南针 / 自然罗盘搜索结果界面的「导航去此处」按钮、
- *       {@code /maiddriver dest}。</li>
+ *       {@code /maiddriver set}。</li>
  * </ul>
  */
 @Mod(MaidDriverMod.MOD_ID)

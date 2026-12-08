@@ -16,7 +16,6 @@ import winefox.maiddriver.task.DriveData;
 public final class MaidFlightService {
     private static final int LANDING_COLUMNS_PER_SCAN = 8;
     private static final double LANDING_SCAN_DISTANCE = 32;
-    private static final double HOVER_HEIGHT = 10;
     private static final double STAND_OFFSET = 0.40;
 
     private MaidFlightService() {}
@@ -54,49 +53,21 @@ public final class MaidFlightService {
             return fly(level, maid, broom, pilot, collision, goal, true, rider);
         }
 
-        // 先飞向目标，不等远方区块；玩家所在区块靠服务端正常跟随加载。
-        // 真正的落点只在接近后分片查找，找不到就按有效目标高度 +10 悬停。
-        Double fallbackY = pilot.fallbackY();
-        if (pilot.landingUnavailable() && fallbackY == null && distance <= 8 && pilot.hoverCheckDue(level.getGameTime())
-                && level.getChunkSource().getChunkNow(anchor.getX() >> 4, anchor.getZ() >> 4) != null) {
-            double anchorY = level.dimensionType().hasCeiling() ? anchor.getY()
-                    : FlightStandLocator.surfaceAnchor(level, anchor, anchor.getY()).getY();
-            double preferred = Mth.clamp(anchorY + HOVER_HEIGHT, collision.lowestY(), collision.highestY());
-            // 有顶维度优先在当前飞行层及其下方找悬停点，不追着顶板向上钻。
-            if (level.dimensionType().hasCeiling()) preferred = Math.min(preferred, broom.getY());
-            // 目标柱有顶时允许在更低的安全位置悬停；不允许飞进顶板或假报到达。
-            for (int below = 0; below <= 12; below += 2) {
-                double candidate = preferred - below;
-                if (candidate < collision.lowestY()) break;
-                Vec3 point = new Vec3(target.x, candidate, target.z);
-                if (collision.test(point.subtract(broom.position()), Vec3.ZERO) == FlightCollision.Result.CLEAR) {
-                    fallbackY = candidate;
-                    pilot.fallbackY(candidate);
-                    break;
-                }
-            }
-        }
-        // 搜索仍在进行时飞向目标水平位置，不为尚未确认的悬停兜底提前爬升。
-        double y = fallbackY != null ? fallbackY : Mth.clamp(pilot.transitY(broom.getY()),
-                collision.lowestY(), collision.highestY());
-        Vec3 hover = new Vec3(target.x, y, target.z);
+        // 搜索只在赴途中进行；到达目标水平位置仍没有已验证落点，就不再原地等扫描或额外爬升。
         Vec3 position = broom.position();
-        if (distance <= 0.85 && !pilot.landingUnavailable()) {
-            // 最多等完整落点扫描的三秒余量；区块始终未就绪时也不无限接管。
-            return pilot.waitingForLanding() ? TickResult.CONTINUE : TickResult.UNLOADED;
+        if (FlightPilot.reachedDestinationWithoutLanding(distance)) {
+            return translateArrival(collision.test(Vec3.ZERO, Vec3.ZERO));
         }
-        pilot.resetLandingWait();
-        if (pilot.canLand() && pilot.landingUnavailable() && fallbackY == null && distance <= 0.85
-                && pilot.hoverSearchExhausted()) return TickResult.BLOCKED;
-        if (pilot.canLand() && fallbackY != null && distance < 0.85 && Math.abs(position.y - y) < 0.75) {
-            Vec3 offset = hover.subtract(position);
-            if (collision.test(Vec3.ZERO, Vec3.ZERO) == FlightCollision.Result.CLEAR
-                    && collision.test(offset, Vec3.ZERO) == FlightCollision.Result.CLEAR) {
-                return pilot.landingUnavailable() ? TickResult.ARRIVED_ABOVE_DESTINATION : TickResult.CONTINUE;
-            }
-            pilot.fallbackY(null);
-        }
-        return fly(level, maid, broom, pilot, collision, hover, false, rider);
+        double y = Mth.clamp(pilot.transitY(position.y), collision.lowestY(), collision.highestY());
+        return fly(level, maid, broom, pilot, collision, new Vec3(target.x, y, target.z), false, rider);
+    }
+
+    private static TickResult translateArrival(FlightCollision.Result currentSpace) {
+        return switch (currentSpace) {
+            case CLEAR -> TickResult.ARRIVED_ABOVE_DESTINATION;
+            case UNLOADED -> TickResult.UNLOADED;
+            case BLOCKED -> TickResult.BLOCKED;
+        };
     }
 
     private static TickResult fly(ServerLevel level, EntityMaid maid, EntityBroom broom, FlightPilot pilot,

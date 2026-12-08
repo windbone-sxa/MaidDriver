@@ -16,7 +16,9 @@ public final class FlightRegression {
         checkApproach();
         checkClimb();
         checkProgress();
-        System.out.println("飞行回归检查通过：连续碰撞、探测、进场和脱困上限");
+        checkLavaAndArrival();
+        checkLocalPath();
+        System.out.println("飞行回归检查通过：扫掠碰撞、岩浆、进场、到达交接及有界三维 A*");
     }
 
     private static void checkSweeps() {
@@ -110,6 +112,57 @@ public final class FlightRegression {
                 "有位移但未靠近目标时触发脱困，并设置下一次间隔");
         for (int i = 0; i < 200; i++) tracker.observe(Vec3.ZERO, EAST, 8);
         check(tracker.exhausted(), "移动但长期没有靠近目标也必须终止");
+    }
+
+    private static void checkLavaAndArrival() {
+        AABB riders = new AABB(-0.68, 0, -0.68, 0.68, 1.8, 0.68);
+        check(FlightCollision.intersectsLavaCell(riders, EAST.scale(4), 2, 1, 0),
+                "岩浆流柱中途穿过且只碰到乘客头部也要拦截");
+        check(!FlightCollision.intersectsLavaCell(riders, EAST.scale(4), 2, 2, 0), "头顶外的岩浆不挡路");
+        check(!FlightCollision.intersectsLavaCell(riders, new Vec3(3, 0, 3), 3, 0, -1),
+                "岩浆只在扫掠外包围盒的角上时不误判");
+        check(FlightPilot.reachedDestinationWithoutLanding(0.85), "没有落点时，进入到达半径就直接交接");
+        check(!FlightPilot.reachedDestinationWithoutLanding(0.86), "没有到达不能提前交接");
+    }
+
+    private static void checkLocalPath() {
+        AABB body = new AABB(-0.45, 0, -0.45, 0.45, 1.7, 0.45);
+        // 墙延伸到局部网格边界之外，限定只可从上方越过，不能从底下绕。
+        AABB lowBlock = new AABB(1.5, -8, -8, 2.5, 1, 8);
+        FlightSteering.Probe needsClimb = (offset, motion) -> FlightCollision.intersectsDuringMove(body.move(offset), motion, lowBlock)
+                ? FlightCollision.Result.BLOCKED : FlightCollision.Result.CLEAR;
+        var threeDimensional = runPath(new LocalFlightPath(Vec3.ZERO, EAST.scale(8), false), needsClimb);
+        var last = Vec3.ZERO;
+        boolean movedUp = false;
+        for (Vec3 point : threeDimensional.result()) {
+            Vec3 motion = point.subtract(last);
+            check(needsClimb.test(last, motion) == FlightCollision.Result.CLEAR, "沿路径每条边扫掠都必须畅通");
+            movedUp |= point.y > 0;
+            last = point;
+        }
+        check(movedUp && last.x >= 4, "A* 必须能用多个三维航点越过障碍");
+        var cannotClimb = runPath(new LocalFlightPath(Vec3.ZERO, EAST.scale(8), true), needsClimb);
+        check(cannotClimb.result().isEmpty(), "末段进场不能通过 A* 故意爬升");
+        AABB protrusion = new AABB(1.5, -1, -1, 2.5, 4, 1);
+        var sideRoute = runPath(new LocalFlightPath(Vec3.ZERO, EAST.scale(8), true), (offset, motion) ->
+                FlightCollision.intersectsDuringMove(body.move(offset), motion, protrusion)
+                        ? FlightCollision.Result.BLOCKED : FlightCollision.Result.CLEAR);
+        check(sideRoute.result().stream().anyMatch(p -> Math.abs(p.z) > 1)
+                && sideRoute.result().get(sideRoute.result().size() - 1).x >= 4, "低顶无法上升时应走侧路再汇入目标航向");
+        var unknown = runPath(new LocalFlightPath(Vec3.ZERO, EAST.scale(8), false),
+                (offset, motion) -> FlightCollision.Result.UNLOADED);
+        check(unknown.result().isEmpty(), "不允许用未知区块做 A* 航点");
+    }
+
+    private static LocalFlightPath runPath(LocalFlightPath search, FlightSteering.Probe probe) {
+        int total = 0;
+        for (int i = 0; !search.finished() && i < 45; i++) {
+            int used = search.advance(probe, LocalFlightPath.EDGES_PER_TICK);
+            check(used <= LocalFlightPath.EDGES_PER_TICK, "每 tick 不得超出规划预算");
+            total += used;
+        }
+        check(search.finished() && total <= LocalFlightPath.MAX_EDGES, "局部规划必须结束且不超总预算");
+        return search;
     }
 
     private static void check(boolean condition, String message) {

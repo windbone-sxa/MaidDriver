@@ -18,7 +18,7 @@ import winefox.maiddriver.MaidDriverMod;
  *
  * <p>流程（状态机见 {@link DriveData.Phase}，由 {@code server/MaidTransportService} 每 tick 驱动）：
  * <ol>
- *   <li>玩家设目的地（Xaero 地图右键 / 指南针「导航去此处」/ {@code /maiddriver dest}）——
+ *   <li>玩家设目的地（Xaero 地图右键 / 指南针「导航去此处」/ {@code /maiddriver set}）——
  *       <b>骑上扫帚之前设也可以</b>，会先排队；</li>
  *   <li>玩家放下扫帚并骑上去，女仆由 TLM 原版逻辑（{@code MaidFollowOwnerVehicleTask} /
  *       {@code EntityBroom.pushEntities}）自动坐上后座；</li>

@@ -35,7 +35,6 @@ import winefox.maiddriver.task.TaskDrive;
  * 命令：
  * <pre>
  *   /maiddriver set &lt;x&gt; &lt;y&gt; &lt;z&gt; [name]      —— 设目的地（不需要权限）
- *   /maiddriver dest &lt;x&gt; &lt;y&gt; &lt;z&gt; [name]     —— 同上，旧名字
  *   /maiddriver here                            —— 目的地设为玩家脚下
  *   /maiddriver clear                           —— 取消当前代驾
  *   /maiddriver list                            —— 列出附近代驾女仆与状态
@@ -61,7 +60,6 @@ public final class MaidDriverCommands {
         CommandBuildContext buildContext = event.getBuildContext();
         event.getDispatcher().register(Commands.literal("maiddriver")
                 .then(coordinates("set"))
-                .then(coordinates("dest"))
                 .then(structureBranch("structure"))
                 .then(biomeBranch("biome", buildContext))
                 .then(poiBranch("poi", buildContext))
@@ -111,7 +109,7 @@ public final class MaidDriverCommands {
                 })));
     }
 
-    /** {@code <x> <y> <z> [name]} 这一串参数（set / dest 共用，各建一份新节点）。 */
+    /** {@code <x> <y> <z> [name]} 这一串参数（set 用）。 */
     private static LiteralArgumentBuilder<CommandSourceStack> coordinates(String literal) {
         return Commands.literal(literal)
                 .then(Commands.argument("x", DoubleArgumentType.doubleArg())

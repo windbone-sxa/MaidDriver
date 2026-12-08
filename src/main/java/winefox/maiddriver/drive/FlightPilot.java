@@ -1,5 +1,6 @@
 package winefox.maiddriver.drive;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import javax.annotation.Nullable;
@@ -28,6 +29,8 @@ public final class FlightPilot {
     private static final double RECOVERY_DISTANCE = 3.0;
     private static final int RECOVERY_TICKS = 12;
     private static final int LOW_ROUTE_TICKS = 9;
+    private static final int PATH_SEARCH_TICKS = 45;
+    private static final int PATH_FOLLOW_TICKS = 90;
     private static final double CLIMB_LOOKAHEAD = 2.0;
 
     enum Mode { DIRECT, AVOID, TAKEOFF, CLIMB, APPROACH, DESCEND, RECOVERY, WAIT_CHUNK, BLOCKED }
@@ -39,6 +42,10 @@ public final class FlightPilot {
     private FlightSteering.Ray selected;
     private Vec3 targetKey;
     private Vec3 recoveryPoint;
+    private LocalFlightPath pathSearch;
+    private List<Vec3> path = List.of();
+    private int pathIndex;
+    private int pathTicks;
     private int recoveryTicks;
     private int ticks;
     private int waitTicks;
@@ -56,13 +63,9 @@ public final class FlightPilot {
     private boolean initialized;
     private int nextDebug;
     private int landingScanIndex;
-    private int landingWait;
     private long nextLandingCheck;
-    private long nextHoverCheck;
-    private int hoverChecks;
     private BlockPos pendingLanding;
     private boolean landingUnavailable;
-    private Double fallbackY;
     private double transitY = Double.NaN;
 
     double transitY(double currentY) {
@@ -83,7 +86,7 @@ public final class FlightPilot {
             targetKey = destination;
             nextDecision = ticks;
             progress.reset(before, before.distanceTo(destination));
-            recoveryPoint = null;
+            clearRecovery();
             pendingRecovery = false;
             descending = false;
             selected = null;
@@ -104,6 +107,11 @@ public final class FlightPilot {
             avoided = false;
             lowRouteUntil = 0;
         }
+        boolean finalApproach = landing && !takeoff && horizontal <= 12.0;
+        boolean noClimb = finalApproach && before.y >= destination.y - 1.0E-6;
+        if (pathSearch != null || !path.isEmpty()) {
+            return stepLocalPath(level, broom, collision, before, destination, rider, noClimb);
+        }
         boolean decision = ticks >= nextDecision;
         double headroom = 3.0;
         if (decision && recoveryPoint == null && !pendingRecovery) {
@@ -112,8 +120,6 @@ public final class FlightPilot {
                     : terrainHeight(level, before, destination, collision, headroom);
             if (!Double.isNaN(climbY)) preferredY = Math.max(preferredY, climbY);
         }
-        boolean finalApproach = landing && !takeoff && horizontal <= 12.0;
-        boolean noClimb = finalApproach && before.y >= destination.y - 1.0E-6;
         if (noClimb && !Double.isNaN(climbY)) {
             climbY = Double.NaN;
             avoided = false;
@@ -129,36 +135,36 @@ public final class FlightPilot {
         Vec3 direction = goal.normalize();
         if (decision) {
             nextDecision = ticks + FlightSteering.DECISION_TICKS;
-            boolean triedRecovery = pendingRecovery && recoveryPoint == null;
-            if (triedRecovery) {
+            if (pendingRecovery && recoveryPoint == null) {
                 pendingRecovery = false;
                 if (!progress.nextRecovery()) return Result.BLOCKED;
                 climbY = Double.NaN;
                 lowRouteUntil = 0;
-                recoveryPoint = chooseRecovery(collision, before, direction, noClimb);
+                // 第一次照旧短距离脱困；连续受阻时才启用局部 A*。单步脱困没有出口时也可直接尝试。
+                if (progress.recoveries() == 1) recoveryPoint = chooseRecovery(collision, before, direction, noClimb);
+                if (recoveryPoint == null) {
+                    pathSearch = new LocalFlightPath(before, destination, noClimb);
+                    pathTicks = PATH_SEARCH_TICKS;
+                    velocity = Vec3.ZERO;
+                    return stepLocalPath(level, broom, collision, before, destination, rider, noClimb);
+                }
                 recoveryTicks = RECOVERY_TICKS;
                 progress.restartWindow(before);
                 MaidDriverMod.LOGGER.debug("[Maid Driver] broom {} recovery #{} waypoint={}",
                         broom.getUUID(), progress.recoveries(), recoveryPoint);
             }
             if (recoveryPoint == null) {
-                if (triedRecovery) {
-                    // 避免一次决策里同时跑完整脱困和完整避障。
-                    avoided = true;
-                    selected = null;
+                double climbGoal = takeoff ? before.y + liftRemaining : leg.y;
+                double climbDistance = Math.min(CLIMB_LOOKAHEAD, climbGoal - before.y);
+                if (!noClimb && climbDistance > 1.0E-4 && ticks >= lowRouteUntil && ticks >= bypassUntil
+                        && (headroom >= climbDistance || collision.test(Vec3.ZERO, UP.scale(climbDistance))
+                                == FlightCollision.Result.CLEAR)) {
+                    climbY = climbGoal;
+                    avoided = false;
+                    selected = new FlightSteering.Ray(UP, climbDistance, FlightCollision.Result.CLEAR);
                 } else {
-                    double climbGoal = takeoff ? before.y + liftRemaining : leg.y;
-                    double climbDistance = Math.min(CLIMB_LOOKAHEAD, climbGoal - before.y);
-                    if (!noClimb && climbDistance > 1.0E-4 && ticks >= lowRouteUntil && ticks >= bypassUntil
-                            && (headroom >= climbDistance || collision.test(Vec3.ZERO, UP.scale(climbDistance))
-                                    == FlightCollision.Result.CLEAR)) {
-                        climbY = climbGoal;
-                        avoided = false;
-                        selected = new FlightSteering.Ray(UP, climbDistance, FlightCollision.Result.CLEAR);
-                    } else {
-                        climbY = Double.NaN;
-                        refresh(collision::test, direction, destination.subtract(before), goal.length(), headroom, noClimb);
-                    }
+                    climbY = Double.NaN;
+                    refresh(collision::test, direction, destination.subtract(before), goal.length(), headroom, noClimb);
                 }
             }
         }
@@ -312,13 +318,69 @@ public final class FlightPilot {
             FlightSteering.Ray ray = FlightSteering.trace(collision::test, direction, RECOVERY_DISTANCE);
             if (ray.clear() >= 1.0) return origin.add(direction.scale(ray.clear()));
         }
-        return planRecoveryWaypoint(collision::test, origin, goal);
+        return null;
     }
 
-    /** 预留未来的有预算局部规划；当前不搜索网格，不启动 A*。 */
-    @Nullable
-    private static Vec3 planRecoveryWaypoint(FlightSteering.Probe probe, Vec3 origin, Vec3 goal) {
-        return null;
+    private void clearRecovery() {
+        recoveryPoint = null;
+        pathSearch = null;
+        path = List.of();
+        pathIndex = 0;
+    }
+
+    private Result stepLocalPath(ServerLevel level, Entity broom, FlightCollision collision, Vec3 before,
+                                 Vec3 destination, @Nullable ServerPlayer rider, boolean noClimb) {
+        Vec3 heading = Vec3.ZERO;
+        boolean finish = --pathTicks < 0;
+        if (!finish && pathSearch != null) {
+            Vec3 origin = pathSearch.origin();
+            if (before.distanceToSqr(origin) > 0.01) {
+                finish = true;
+            } else {
+                // 跨 tick 保存搜索队列，但每条边读取本 tick 的区块和岩浆状态。
+                int budget = LocalFlightPath.availableBudget(level);
+                if (budget > 0) {
+                    LocalFlightPath.spendBudget(level, pathSearch.advance(collision::test, budget));
+                }
+                if (pathSearch.finished()) {
+                    path = pathSearch.result();
+                    pathSearch = null;
+                    pathIndex = 0;
+                    pathTicks = PATH_FOLLOW_TICKS;
+                    finish = path.isEmpty();
+                }
+            }
+        }
+        if (!finish && pathSearch == null) {
+            Vec3 delta = path.get(pathIndex).subtract(before);
+            heading = delta.normalize();
+            double speed = delta.y > 0 ? FlightMotionPolicy.ASCEND_SPEED
+                    : delta.y < 0 ? FlightMotionPolicy.DESCEND_SPEED : 0.48;
+            Vec3 move = delta.lengthSqr() <= speed * speed ? delta : heading.scale(speed);
+            if ((noClimb && move.y > 1.0E-6) || collision.test(Vec3.ZERO, move) != FlightCollision.Result.CLEAR) {
+                finish = true;
+            } else {
+                broom.setPos(before.x + move.x, before.y + move.y, before.z + move.z);
+                broom.resetFallDistance();
+                if (delta.lengthSqr() <= speed * speed && ++pathIndex == path.size()) finish = true;
+            }
+        }
+        Vec3 after = broom.position();
+        velocity = after.subtract(before);
+        if (velocity.horizontalDistanceSqr() > 1.0E-8) lastHeading = velocity;
+        progress.observe(before, after, after.distanceTo(destination));
+        if (finish) {
+            clearRecovery();
+            // 失败或完成后恢复原来的短距离避障，长期无进展预算不能重置。
+            selected = null;
+            avoided = true;
+            nextDecision = ticks + 1;
+            progress.restartWindow(after);
+        }
+        mode = Mode.RECOVERY;
+        debug(level, rider, before, heading);
+        ticks++;
+        return progress.exhausted() ? Result.BLOCKED : Result.MOVING;
     }
 
     private static double headroom(FlightSteering.Probe probe) {
@@ -390,12 +452,14 @@ public final class FlightPilot {
 
     static double horizontalDistance(Vec3 a, Vec3 b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
+    static boolean reachedDestinationWithoutLanding(double horizontalDistance) {
+        return horizontalDistance <= 0.85;
+    }
+
     Vec3 velocity() { return velocity; }
-    boolean canLand() { return !takeoff && recoveryPoint == null; }
+    boolean canLand() { return !takeoff && recoveryPoint == null && pathSearch == null && path.isEmpty(); }
 
     // 落点预检每三个 tick 推进固定数量的列；不需要提前给远处区块加票。
-    boolean waitingForLanding() { return ++landingWait <= 240; }
-    void resetLandingWait() { landingWait = 0; }
     int landingScanIndex() { return landingScanIndex; }
     void advanceLandingScan() { landingScanIndex++; }
     boolean landingCheckDue(long gameTime) {
@@ -403,19 +467,10 @@ public final class FlightPilot {
         nextLandingCheck = gameTime + 3;
         return true;
     }
-    boolean hoverCheckDue(long gameTime) {
-        if (gameTime < nextHoverCheck) return false;
-        nextHoverCheck = gameTime + 12;
-        hoverChecks++;
-        return true;
-    }
-    boolean hoverSearchExhausted() { return hoverChecks >= 4; }
     boolean landingUnavailable() { return landingUnavailable; }
     void markLandingUnavailable() { landingUnavailable = true; }
     @Nullable BlockPos pendingLanding() { return pendingLanding; }
     void pendingLanding(@Nullable BlockPos value) { pendingLanding = value; }
-    @Nullable Double fallbackY() { return fallbackY; }
-    void fallbackY(@Nullable Double value) { fallbackY = value; }
 
     private void debug(ServerLevel world, @Nullable ServerPlayer rider, Vec3 origin, Vec3 heading) {
         if (rider == null || ticks < nextDebug || !MaidDriverConfig.debugEnabled()) return;
