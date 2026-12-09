@@ -5,7 +5,7 @@ import net.minecraft.world.phys.Vec3;
 /** 按真实位置记账，停在原地的 tick 也计入；长时间绕圈不能靠累计路程续命。 */
 final class FlightProgress {
     static final int WINDOW_TICKS = 18;
-    static final int MAX_RECOVERIES = 3;
+    static final int MAX_RECOVERIES = 2;
     private static final int MAX_NO_PROGRESS_TICKS = 240;
 
     private Vec3 origin;
