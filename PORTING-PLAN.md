@@ -20,7 +20,7 @@
 | M4 TLM API | ✅ | `TaskDataKey` 接口未变，仅换包名；`registerTaskData` 走 `ILittleMaid` |
 | M5 联动模组 | ✅ | Xaero 世界地图 / JourneyMap / Diorama / 探险者指南针 / 自然罗盘全部移植 |
 | M6 实测 | ⏳ | 等 1.21.1 测试包验证 |
-| M7 发布 | ⏳ | |
+| M7 发布 | ✅ | 版本号与 1.20.1 同步为 **1.1.0**；分支 `1.21.1-neoforge` + tag `1.1.0-neoforge`；Modrinth / CurseForge 已上传（CI run 3 成功） |
 
 **已验证**：`gradle build` 通过；`flightRegression` 通过（地图图标分类在纯 JVM 下跳过）；
 专用服务器 `runServer` 启动到 `Done`，日志确认任务、任务数据、网络包注册成功，Mixin 兼容级别 JAVA_21；
@@ -50,6 +50,20 @@
 | `poi` | `level.getPoiManager().findClosestWithType(result, origin, 256, Occupancy.ANY)` |
 
 结构结果只有 X/Z（原版也显示 `~`），高度传 -1 哨兵，由目标处地表重算。
+
+### 0.3 CI 发布（`.github/workflows/publish-neoforge.yml`）
+
+推 `*-neoforge` 的 tag（如 `1.1.0-neoforge`）触发，checkout `1.21.1-neoforge` 分支、JDK 21 构建，
+再用 `Kira-NT/mc-publish@v3` 把 jar 传到 Modrinth / CurseForge（不建 GitHub Release、不动 `main` 的 1.20.1 流程）。
+
+**两次失败的教训**：仓库里的 `gradle.properties` 不能写本机专属配置，否则 Linux runner 直接挂：
+
+| 写进仓库的配置 | CI 上的后果 |
+|----------------|-------------|
+| `systemProp.http(s).proxyHost=127.0.0.1` | Gradle wrapper 下载走不存在的代理 → `ConnectException: Connection refused` |
+| `org.gradle.java.installations.paths=D:\Java21` | Linux 把 `D:\Java21` 当 URI → `URISyntaxException: Illegal character in opaque part`，BUILD FAILED |
+
+两条都移到用户级 `~/.gradle/gradle.properties`，仓库里只留注释说明。
 
 ---
 
