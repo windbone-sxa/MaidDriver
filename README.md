@@ -4,8 +4,14 @@
 
 ![maid_driver](image/MaidDriver.png)
 
-- Minecraft **1.20.1** / Forge **47.x** / Java **17**
-- 需要：**车万女仆 (Touhou Little Maid) 1.5.3+**
+支持两个平台，功能一致：
+
+| 平台 | 版本 | Java | 下载 |
+|------|------|------|------|
+| Forge | Minecraft **1.20.1** / Forge **47.x** | 17 | `MaidDriver-forge-<版本>.jar` |
+| NeoForge | Minecraft **1.21.1** / NeoForge **21.1.x** | 21 | `MaidDriver-neoforge-<版本>.jar` |
+
+- 需要：**车万女仆 (Touhou Little Maid) 1.5.3+**（NeoForge 1.21.1 版请用 1.5.4+）
 - 以下全是**可选联动**，不装也能正常运行：
   Xaero 世界地图 / 小地图、旅行地图 JourneyMap、Diorama、探险者指南针、自然罗盘
 
@@ -39,9 +45,11 @@
 
 ## 安装
 
-1. 安装 Minecraft 1.20.1 + Forge 47.x；
-2. 把 **车万女仆** 和本模组（Releases 里的 `maid-driver-*.jar`）放进 `mods/`；
-3. 想用地图/指南针联动的话，再装对应的模组即可。
+1. 选一个平台：
+   - **Forge**：Minecraft 1.20.1 + Forge 47.x，用 `MaidDriver-forge-<版本>.jar`；
+   - **NeoForge**：Minecraft 1.21.1 + NeoForge 21.1.x，用 `MaidDriver-neoforge-<版本>.jar`。
+2. 把 **车万女仆** 和对应平台的 jar 放进 `mods/`（两个平台的 jar 不要同时装）；
+3. 想用地图/指南针联动的话，再装对应平台版本的这些模组即可。
 
 ## 许可证
 

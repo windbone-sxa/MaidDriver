@@ -23,6 +23,9 @@ permissions:
 
 jobs:
   publish:
+    # NeoForge 1.21.1 的发布走 publish-neoforge.yml（tag 形如 1.1.0-neoforge），
+    # 这里挡掉，避免同一个 Release 被当成 1.20.1 Forge 构建一遍。
+    if: ${{ !endsWith(github.ref_name, '-neoforge') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
