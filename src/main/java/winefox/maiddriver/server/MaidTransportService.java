@@ -3,12 +3,14 @@ package winefox.maiddriver.server;
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import java.util.Comparator;
+import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.phys.Vec3;
 import winefox.maiddriver.MaidDriverMod;
 import winefox.maiddriver.drive.MaidFlightService;
@@ -40,6 +42,12 @@ public final class MaidTransportService {
     private static final double MAID_SEARCH_RADIUS = 96.0D;
     /** 玩家已上扫帚、但女仆还没上来时提示一次（避免每 tick 刷屏）。 */
     private static final String MSG_WAITING_MAID = "message.maid_driver.waiting_maid";
+    /** 跟随末影之眼时每几 tick 刷新一次目标位置：跟得太勤会一直重置自动驾驶的决策窗口。 */
+    private static final int FOLLOW_REFRESH_TICKS = 4;
+    /** 末影之眼消失时，扫帚离它多近才算「已经到下方」（再远说明追不上或飞进障碍物了）。 */
+    private static final double RECOVER_RADIUS = 8.0D;
+    /** 到下方后原地悬停多久，给掉落的末影之眼落地、玩家拾取。 */
+    private static final int RECOVER_WAIT_TICKS = 20;
 
     private MaidTransportService() {
     }
@@ -94,6 +102,9 @@ public final class MaidTransportService {
         data.destinationAnchor(anchor);
         data.destination(null);
         data.landing(null);
+        data.followEye(null);
+        data.pendingEyeDestination(null);
+        data.recoveryWaitUntil(0);
         data.cruiseY(0);
         data.cruiseCapY(0);
         data.searchWindow(0, 0);
@@ -112,6 +123,70 @@ public final class MaidTransportService {
         MaidDriverMod.LOGGER.info("[Maid Driver] retarget maid={} dest={} phase={}",
                 maid.getUUID(), anchor, data.phase());
         return started;
+    }
+
+    /**
+     * 玩家扔出末影之眼：正在导航的话先暂停飞向原目的地，改跟到末影之眼下方，方便回收。
+     *
+     * <p>末影之眼消失（或被玩家捡走）后由 {@code EyeOfEnderEvents} 按它指的方向设新目的地，
+     * 跟随标记由那次 {@code retarget} 清掉。
+     */
+    public static boolean beginFollow(ServerPlayer player, UUID eyeId) {
+        if (eyeId == null || !(player.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        EntityMaid maid = findMaidForPlayer(level, player);
+        if (maid == null) {
+            return false;
+        }
+        DriveData.Data data = DriveData.peek(maid);
+        if (data == null || data.phase() != DriveData.Phase.NAVIGATING
+                || !player.getUUID().equals(data.rider())) {
+            return false;
+        }
+        data.followEye(eyeId);
+        data.followTarget(null);
+        data.followAge(0);
+        DriveData.set(maid, data);
+        MaidDriverMod.LOGGER.debug("[Maid Driver] maid {} follows eye of ender {}", maid.getUUID(), eyeId);
+        return true;
+    }
+
+    /** 这趟代驾是否仍在跟随指定的末影之眼（玩家中断导航后会变 false）。 */
+    public static boolean isFollowing(ServerPlayer player, UUID eyeId) {
+        if (eyeId == null || !(player.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        EntityMaid maid = findMaidForPlayer(level, player);
+        if (maid == null) {
+            return false;
+        }
+        DriveData.Data data = DriveData.peek(maid);
+        return data != null && data.phase() == DriveData.Phase.NAVIGATING && eyeId.equals(data.followEye());
+    }
+
+    /**
+     * 末影之眼消失、玩家正跟随它时：先把按方向算出的新目的地记下，
+     * 由代驾流程在扫帚悬停等末影之眼掉落后再真正执行。
+     *
+     * @return 是否接下了这次结算；{@code false} 时调用方按普通流程直接设目的地
+     */
+    public static boolean queueEyeDestination(ServerPlayer player, BlockPos destination) {
+        if (destination == null || !(player.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        EntityMaid maid = findMaidForPlayer(level, player);
+        if (maid == null) {
+            return false;
+        }
+        DriveData.Data data = DriveData.peek(maid);
+        if (data == null || data.phase() != DriveData.Phase.NAVIGATING
+                || !player.getUUID().equals(data.rider())) {
+            return false;
+        }
+        data.pendingEyeDestination(destination);
+        DriveData.set(maid, data);
+        return true;
     }
 
     /**
@@ -258,6 +333,65 @@ public final class MaidTransportService {
             stopTrip(level, maid, data, rider,
                     Component.translatable("message.maid_driver.stopped"));
             return;
+        }
+
+        // 跟随末影之眼：暂停飞向原目的地，飞到它下方等玩家回收。
+        // 只有几秒，被挡住或前方未加载都不结束整趟代驾。
+        UUID followEye = data.followEye();
+        if (followEye != null) {
+            Entity eye = level.getEntity(followEye);
+            if (eye instanceof EyeOfEnder && !eye.isRemoved()) {
+                if (data.followTarget() == null || data.followAge() % FOLLOW_REFRESH_TICKS == 0) {
+                    data.followTarget(eye.position());
+                }
+                data.followAge(data.followAge() + 1);
+                if (MaidFlightService.tickFollow(level, maid, data, data.followTarget())
+                        == MaidFlightService.TickResult.NO_BROOM) {
+                    abortTrip(level, maid, data, rider,
+                            Component.translatable("message.maid_driver.broom_missing"));
+                }
+                return;
+            }
+            // 末影之眼没了：已经跟到下方就原地悬停 1 秒等它掉落；没跟到（追不上 / 飞进障碍物）
+            // 就不等回收了，直接按它指的方向继续飞。
+            if (data.recoveryWaitUntil() == 0L && data.pendingEyeDestination() != null) {
+                Vec3 lastSeen = data.followTarget();
+                boolean insideBlock = lastSeen != null
+                        && level.getBlockState(BlockPos.containing(lastSeen)).isSolid();
+                double distance = lastSeen == null ? Double.MAX_VALUE
+                        : Math.hypot(broom.getX() - lastSeen.x, broom.getZ() - lastSeen.z);
+                if (!insideBlock && distance <= RECOVER_RADIUS) {
+                    data.recoveryWaitUntil(level.getGameTime() + RECOVER_WAIT_TICKS);
+                    MaidDriverMod.LOGGER.debug("[Maid Driver] maid {} hovers {} ticks for the dropped eye",
+                            maid.getUUID(), RECOVER_WAIT_TICKS);
+                    DriveData.set(maid, data);
+                }
+            }
+            if (data.recoveryWaitUntil() > level.getGameTime()) {
+                // 还没到正下方就先飞过去；到了再原地悬停 —— 一直跑飞行决策会在「到点不动」后触发脱困乱飞。
+                Vec3 lastSeen = data.followTarget();
+                boolean arrived = lastSeen == null
+                        || Math.hypot(broom.getX() - lastSeen.x, broom.getZ() - lastSeen.z) <= 2.0D;
+                if (arrived) {
+                    MaidFlightService.hover(level, maid, data);
+                } else {
+                    MaidFlightService.tickFollow(level, maid, data, lastSeen);
+                }
+                return;
+            }
+            BlockPos eyeDestination = data.pendingEyeDestination();
+            data.followEye(null);
+            data.recoveryWaitUntil(0L);
+            data.pendingEyeDestination(null);
+            DriveData.set(maid, data);
+            if (eyeDestination != null) {
+                rider.displayClientMessage(
+                        Component.translatable("message.maid_driver.eye_direction"), false);
+                ServerDestinations.setDestination(rider, level.dimension().location(),
+                        eyeDestination.getX(), -1.0D, eyeDestination.getZ(),
+                        Component.translatable("message.maid_driver.eye_label").getString());
+                return;
+            }
         }
 
         MaidFlightService.TickResult result =

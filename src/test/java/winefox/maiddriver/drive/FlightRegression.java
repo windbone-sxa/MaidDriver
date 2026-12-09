@@ -2,8 +2,11 @@ package winefox.maiddriver.drive;
 
 import java.util.HashSet;
 import java.util.Random;
+import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import winefox.maiddriver.server.EyeOfEnderEvents;
+import winefox.maiddriver.server.MapDestinationReader;
 
 /** 不启动地图，验证飞行算法的关键边界与超时不变量。 */
 public final class FlightRegression {
@@ -18,6 +21,8 @@ public final class FlightRegression {
         checkProgress();
         checkLavaAndArrival();
         checkLocalPath();
+        checkMapCoordinates();
+        checkEyeDirection();
         System.out.println("飞行回归检查通过：扫掠碰撞、岩浆、进场、到达交接及有界三维 A*");
     }
 
@@ -163,6 +168,34 @@ public final class FlightRegression {
         }
         check(search.finished() && total <= LocalFlightPath.MAX_EDGES, "局部规划必须结束且不超总预算");
         return search;
+    }
+
+    private static void checkMapCoordinates() {
+        check(MapDestinationReader.worldCoordinate(1000, 0, 0) == 1000, "偏移 0 应落在地图中心");
+        check(MapDestinationReader.worldCoordinate(1000, 126, 0) == 1063, "存值 126 表示中心以东 63 格");
+        check(MapDestinationReader.worldCoordinate(1000, -126, 0) == 937, "存值 -126 表示中心以西 63 格");
+        check(MapDestinationReader.worldCoordinate(1000, 64, 0) == 1032, "存值 64 表示中心以东 32 格");
+        check(MapDestinationReader.worldCoordinate(1000, 4, 2) == 1008, "scale 2 时每像素 4 格");
+        check(MapDestinationReader.kindOf(MapDecoration.Type.RED_X) == MapDestinationReader.Kind.TREASURE,
+                "藏宝图 X 应识别为藏宝标记");
+        check(MapDestinationReader.kindOf(MapDecoration.Type.TARGET_X) == MapDestinationReader.Kind.TARGET,
+                "探险家地图目标叉应识别为目标标记");
+        check(MapDestinationReader.kindOf(MapDecoration.Type.BANNER_RED) == MapDestinationReader.Kind.BANNER,
+                "玩家旗帜应识别为旗帜标记");
+        check(MapDestinationReader.kindOf(MapDecoration.Type.PLAYER) == null, "玩家位置标记不能当地点");
+        check(MapDestinationReader.kindOf(MapDecoration.Type.FRAME) == null, "物品展示框标记不能当地点");
+    }
+
+    private static void checkEyeDirection() {
+        check(EyeOfEnderEvents.extendDirection(0, 0, 0, 40, 1024)[1] == 1024, "纯 +Z 方向应沿 Z 延伸");
+        check(EyeOfEnderEvents.extendDirection(0, 0, 0, 40, 1024)[0] == 0, "纯 +Z 方向不应偏移 X");
+        check(EyeOfEnderEvents.extendDirection(1000, -500, 1000, -460, 1024)[1] == 524,
+                "起点偏移后目的地应相对起点延伸");
+        check(EyeOfEnderEvents.extendDirection(0, 0, 30, 40, 512)[0] == 307, "3-4-5 方向 X 分量按比例延伸");
+        check(EyeOfEnderEvents.extendDirection(0, 0, 30, 40, 512)[1] == 409, "3-4-5 方向 Z 分量按比例延伸");
+        check(EyeOfEnderEvents.extendDirection(0, 0, -30, -40, 512)[0] == -308, "反方向也应正确延伸（负向取整）");
+        check(EyeOfEnderEvents.extendDirection(0, 0, -30, -40, 512)[1] == -410, "反方向 Z 分量同样按比例延伸");
+        check(EyeOfEnderEvents.extendDirection(0, 0, 1, 2, 1024) == null, "位移过短的方向不采信");
     }
 
     private static void check(boolean condition, String message) {

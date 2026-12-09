@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import winefox.maiddriver.MaidDriverMod;
 import winefox.maiddriver.drive.FlightPilot;
 
@@ -180,6 +181,19 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
         private int landingFailures;
         private long startGameTime;
         private FlightPilot flightPilot;
+        /**
+         * 正在跟随的末影之眼（运行时，不写盘）：玩家扔出末影之眼后，扫帚先跟到它下方，
+         * 等它消失/被捡走再按方向设新目的地。
+         */
+        private UUID followEye;
+        /** 跟随目标的缓存位置（运行时，不写盘），避免每 tick 改目标把自动驾驶的决策窗口冲掉。 */
+        private Vec3 followTarget;
+        /** 距离上次刷新跟随目标过了几 tick（运行时，不写盘）。 */
+        private int followAge;
+        /** 末影之眼消失后算出的新目的地，等回收等待结束后再执行（运行时，不写盘）。 */
+        private BlockPos pendingEyeDestination;
+        /** 回收等待的截止游戏时间；0 表示没在等待（运行时，不写盘）。 */
+        private long recoveryWaitUntil;
 
         /** 方向缓存与脱困窗口只在服务端飞行期间使用。 */
         public FlightPilot flightPilot() {
@@ -284,6 +298,58 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             return this.blockedTicks;
         }
 
+        /** 正在跟随的末影之眼 UUID；{@code null} 表示没有跟随。 */
+        @Nullable
+        public UUID followEye() {
+            return this.followEye;
+        }
+
+        public void followEye(@Nullable UUID value) {
+            this.followEye = value;
+            if (value == null) {
+                this.followTarget = null;
+                this.followAge = 0;
+            }
+        }
+
+        /** 跟随目标的缓存位置。 */
+        @Nullable
+        public Vec3 followTarget() {
+            return this.followTarget;
+        }
+
+        public void followTarget(@Nullable Vec3 value) {
+            this.followTarget = value;
+        }
+
+        /** 距离上次刷新跟随目标的 tick 数。 */
+        public int followAge() {
+            return this.followAge;
+        }
+
+        public void followAge(int value) {
+            this.followAge = Math.max(0, value);
+        }
+
+        /** 末影之眼消失后算出的新目的地；回收等待结束后由代驾流程执行。 */
+        @Nullable
+        public BlockPos pendingEyeDestination() {
+            return this.pendingEyeDestination;
+        }
+
+        public void pendingEyeDestination(@Nullable BlockPos value) {
+            this.pendingEyeDestination = value == null ? null : value.immutable();
+        }
+
+        /** 回收等待的截止游戏时间（0 = 没在等待）。 */
+        public long recoveryWaitUntil() {
+            return this.recoveryWaitUntil;
+        }
+
+        public void recoveryWaitUntil(long value) {
+            this.recoveryWaitUntil = Math.max(0L, value);
+        }
+
         public void blockedTicks(int value) {
             this.blockedTicks = Math.max(0, value);
         }
@@ -329,6 +395,11 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             this.searchMaxRadius = 0;
             this.rejectedLandings = 0;
             this.landingFailures = 0;
+            this.followEye = null;
+            this.followTarget = null;
+            this.followAge = 0;
+            this.pendingEyeDestination = null;
+            this.recoveryWaitUntil = 0;
             this.phase = Phase.WAITING_BOARD;
         }
 
@@ -403,6 +474,11 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             this.searchMaxRadius = 0;
             this.rejectedLandings = 0;
             this.landingFailures = 0;
+            this.followEye = null;
+            this.followTarget = null;
+            this.followAge = 0;
+            this.pendingEyeDestination = null;
+            this.recoveryWaitUntil = 0;
             this.startGameTime = 0;
             this.phase = Phase.IDLE;
         }

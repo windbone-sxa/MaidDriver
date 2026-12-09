@@ -17,6 +17,8 @@ public final class MaidFlightService {
     private static final int LANDING_COLUMNS_PER_SCAN = 8;
     private static final double LANDING_SCAN_DISTANCE = 32;
     private static final double STAND_OFFSET = 0.40;
+    /** 跟随末影之眼时飞在它下方多少格：贴近一点，掉落的末影之眼才会落进玩家的拾取范围。 */
+    private static final double FOLLOW_BELOW = 1.0;
 
     private MaidFlightService() {}
 
@@ -59,6 +61,23 @@ public final class MaidFlightService {
             return translateArrival(collision.test(Vec3.ZERO, Vec3.ZERO));
         }
         double y = Mth.clamp(pilot.transitY(position.y), collision.lowestY(), collision.highestY());
+        return fly(level, maid, broom, pilot, collision, new Vec3(target.x, y, target.z), false, rider);
+    }
+
+    /**
+     * 跟随目标（末影之眼）的下方：只平飞，不搜索落点、不判断到达。
+     *
+     * <p>玩家扔出末影之眼后扫帚先跟过去；等末影之眼消失或被捡走，由
+     * {@code EyeOfEnderEvents} 按方向设新目的地再恢复正常导航。
+     */
+    public static TickResult tickFollow(ServerLevel level, EntityMaid maid, DriveData.Data data, Vec3 target) {
+        EntityBroom broom = findBroom(level, maid, data);
+        if (broom == null || !(broom instanceof BroomAutopilot)) return TickResult.NO_BROOM;
+        ensureMounted(maid, broom, data);
+        FlightPilot pilot = data.flightPilot();
+        FlightCollision collision = new FlightCollision(level, broom);
+        ServerPlayer rider = broom.getFirstPassenger() instanceof ServerPlayer player ? player : null;
+        double y = Mth.clamp(target.y - FOLLOW_BELOW, collision.lowestY(), collision.highestY());
         return fly(level, maid, broom, pilot, collision, new Vec3(target.x, y, target.z), false, rider);
     }
 
