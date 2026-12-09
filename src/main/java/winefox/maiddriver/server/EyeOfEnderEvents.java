@@ -15,9 +15,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 import winefox.maiddriver.MaidDriverMod;
 
 /**
@@ -82,8 +82,8 @@ public final class EyeOfEnderEvents {
     }
 
     @SubscribeEvent
-    public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || TRACKED.isEmpty()) {
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (TRACKED.isEmpty()) {
             return;
         }
         Iterator<Map.Entry<UUID, Tracked>> iterator = TRACKED.entrySet().iterator();

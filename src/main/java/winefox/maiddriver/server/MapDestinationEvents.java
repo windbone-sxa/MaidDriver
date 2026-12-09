@@ -9,8 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 import winefox.maiddriver.MaidDriverMod;
 
 /**
@@ -43,7 +43,7 @@ public final class MapDestinationEvents {
         MapDestinationReader.ReadResult result = MapDestinationReader.read(stack, level, player.blockPosition());
         switch (result.reason()) {
             case EMPTY -> {
-                if (MapItem.getMapId(stack) == null) {
+                if (stack.get(net.minecraft.core.component.DataComponents.MAP_ID) == null) {
                     // 空地图（minecraft:map）：右键是原版开始绘制，这里不提示也不接管。
                     return;
                 }

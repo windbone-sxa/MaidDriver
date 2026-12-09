@@ -6,8 +6,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import winefox.maiddriver.MaidDriverMod;
 import winefox.maiddriver.drive.MaidFlightService;
 import winefox.maiddriver.task.DriveData;
@@ -24,7 +24,7 @@ import winefox.maiddriver.task.DriveData;
  * 另外 {@code DriveData.readSaveData} 永不返回 null（TLM 用 {@code Optional.of(...)} 存值，
  * 返回 null 会 NPE 并中断实体加载，女仆会「消失」）。
  */
-@Mod.EventBusSubscriber(modid = MaidDriverMod.MOD_ID)
+@EventBusSubscriber(modid = MaidDriverMod.MOD_ID)
 public final class MaidDriverTransformHandler {
     private static final String TAG_TASK_DATA_MAPS = "MaidTaskDataMaps";
 

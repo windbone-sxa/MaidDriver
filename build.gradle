@@ -1,8 +1,8 @@
 plugins {
-    id 'eclipse'
-    id 'idea'
+    id 'java-library'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.144'
 }
 
 version = mod_version
@@ -13,46 +13,47 @@ base {
     archivesName = mod_jar_name
 }
 
-// Mojang ships Java 17 to end users in 1.18+, so your mod should target Java 17.
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+// Minecraft 1.21.1 使用 Java 21。
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-
-    copyIdeResources = true
+neoForge {
+    version = project.neo_version
 
     runs {
         configureEach {
-            workingDirectory project.file('run')
-
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-
-            mods {
-                "${mod_id}" {
-                    source sourceSets.main
-                }
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+            // -PmaidSelftest：开发自检，服务器启动后跑一次 structure/biome/poi 查找并写日志
+            if (project.hasProperty('maidSelftest')) {
+                jvmArgument '-Dmaid_driver.selftest=true'
             }
         }
 
         client {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
         }
 
         server {
-            property 'forge.enabledGameTestNamespaces', mod_id
-            args '--nogui'
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
         }
 
         gameTestServer {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
         }
 
         data {
-            workingDirectory project.file('run-data')
+            data()
+            programArguments.addAll '--mod', mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+    }
 
-            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
         }
     }
 }
@@ -71,59 +72,56 @@ repositories {
 // ---------------------------------------------------------------------------
 def requiredLibs = [
         'touhoulittlemaid.jar',
-        'mixin-0.8.5.jar',
-        'xaeroworldmap-1.47.0.jar',
         'journeymap-api-2.0.0.jar',
-        'diorama-0.11.0-forge-1.20.1.jar',
+        'xaeroworldmap-1.47.0.jar',
+        'diorama-0.13.0-neoforge-1.21.1.jar',
 ]
 def missingLibs = requiredLibs.findAll { !file("libs/${it}").exists() }
 if (!missingLibs.isEmpty()) {
     throw new GradleException("""
 缺少 libs/ 下的编译依赖：${missingLibs.join(', ')}
 
-这些是第三方 jar（车万女仆 / Xaero / 旅行地图 API / Diorama / Mixin），不随仓库分发。
-请把它们放进 libs/ 后重新构建：
-  - 车万女仆、Xaero 世界地图、Diorama：从 CurseForge / Modrinth 下载；
-  - 旅行地图 API：从 journeymap 的 jar 里取出 META-INF/jarjar/journeymap-api-*.jar，重命名为 journeymap-api-2.0.0.jar；
-  - Mixin 0.8.5：https://maven.minecraftforge.net/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar
+这些是第三方 jar，不随仓库分发。请把它们放进 libs/ 后重新构建：
+  - 车万女仆：从 CurseForge / Modrinth 下载 1.5.4-neoforge+mc1.21.1，重命名为 touhoulittlemaid.jar；
+  - 旅行地图 API：从 journeymap jar 里取出 META-INF/jarjar/journeymap-api-neoforge-*.jar，
+    重命名为 journeymap-api-2.0.0.jar。
 """)
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-
-    // 车万女仆 API：compileOnly。运行期必须装 TLM 本体（mods.toml 已声明硬依赖）。
+    // 车万女仆 API：compileOnly。运行期必须装 TLM 本体（neoforge.mods.toml 已声明硬依赖）。
     compileOnly files('libs/touhoulittlemaid.jar')
-    // Mixin 注解与注入器：Forge 运行期自带，编译期需要。
-    compileOnly files('libs/mixin-0.8.5.jar')
-    // Xaero 世界地图：仅编译期（mixin 的 @Shadow/菜单项需要其类型）。
-    // 运行时是软依赖：由 MixinConfigPlugin + ModList.isLoaded 守卫，没装世界地图时这套 mixin 不生效。
-    compileOnly files('libs/xaeroworldmap-1.47.0.jar')
-    // 旅行地图的插件 API（从 journeymap jar 的 META-INF/jarjar/ 里抽出来的，仅编译期）。
-    // 运行时是软依赖：插件类由 JourneyMap 按 @JourneyMapPlugin 注解扫描后才会加载。
+    // 旅行地图插件 API：仅编译期；运行时由 JourneyMap 按 @JourneyMapPlugin 注解扫描加载
     compileOnly files('libs/journeymap-api-2.0.0.jar')
-    // Diorama 地图：仅编译期（mixin 需要它的 MapScreen / MapMenu / MapLevel$Spot 类型）。
-    // 运行时是软依赖：由 DioramaMixinPlugin + ModList.isLoaded("diorama") 守卫。
-    compileOnly files('libs/diorama-0.11.0-forge-1.20.1.jar')
+    // Xaero 世界地图：仅编译期（mixin 的 @Shadow / 右键菜单项需要其类型）。运行时软依赖。
+    compileOnly files('libs/xaeroworldmap-1.47.0.jar')
+    // Diorama 地图：仅编译期（mixin 需要 MapScreen / MapMenu / MapLevel$Spot）。运行时软依赖。
+    compileOnly files('libs/diorama-0.13.0-neoforge-1.21.1.jar')
+}
 
-    // 联动模组（Xaero 世界地图 / 探险者指南针 / 自然罗盘）刻意**不做编译期依赖**，
-    // 全部通过反射 + Forge ScreenEvent 运行时探测，避免和「探险者指南针修改补丁」类冲突。
+// 单元测试（FlightRegression）要和主源码共用同一套 Minecraft 类路径：
+// ModDevGradle 只把 MC 依赖挂到 main 的 compileClasspath 上，这里让 test 继承过来。
+configurations {
+    testCompileClasspath.extendsFrom compileClasspath
+    testRuntimeClasspath.extendsFrom runtimeClasspath
+}
+dependencies {
+    testImplementation sourceSets.main.output
 }
 
 tasks.named('processResources', ProcessResources).configure {
-    // mods.toml 里有中文显示名，必须按 UTF-8 读写，否则会被平台默认编码搞成乱码
+    // neoforge.mods.toml 里有中文显示名，必须按 UTF-8 读写，否则会被平台默认编码搞成乱码
     filteringCharset = 'UTF-8'
     var replaceProperties = [
             minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
-            forge_version: forge_version, forge_version_range: forge_version_range,
-            loader_version_range: loader_version_range,
+            neo_version: neo_version, loader_version_range: loader_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
             mod_authors: mod_authors, mod_description: mod_description,
             github_owner: github_owner, github_repo: github_repo,
     ]
     inputs.properties replaceProperties
 
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
         expand replaceProperties + [project: project]
     }
 }
@@ -142,8 +140,6 @@ tasks.named('jar', Jar).configure {
                 'MixinConfigs': 'maid_driver.mixins.json,maid_driver.xaero.mixins.json,maid_driver.diorama.mixins.json'
         ])
     }
-
-    finalizedBy 'reobfJar'
 }
 
 publishing {

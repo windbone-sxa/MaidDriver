@@ -7,26 +7,32 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
-import java.util.ArrayList;
+import com.mojang.datafixers.util.Either;
+import com.mojang.datafixers.util.Pair;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Optional;
 import javax.annotation.Nullable;
 import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceOrTagArgument;
 import net.minecraft.commands.arguments.ResourceOrTagKeyArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import winefox.maiddriver.drive.MaidFlightService;
 import winefox.maiddriver.task.DriveData;
 import winefox.maiddriver.task.TaskDrive;
@@ -43,14 +49,24 @@ import winefox.maiddriver.task.TaskDrive;
  *   /maiddriver poi &lt;poi&gt;                       —— 定位兴趣点并导航（需要权限 2）
  * </pre>
  *
- * <p>结构/群系/兴趣点的定位借原版 {@code /locate} 的结果，在**玩家当前维度**里搜索；
- * 只要 {@code /locate} 能搜到，就在该维度内导航过去（不跨维度）。
+ * <p>结构/群系/兴趣点直接调用原版 {@code /locate} 背后的那几个查找 API
+ * （{@code ChunkGenerator#findNearestMapStructure} / {@code ServerLevel#findClosestBiome3d} /
+ * {@code PoiManager#findClosestWithType}），在**玩家当前维度**里搜索，不跨维度。
+ *
+ * <p>早先的实现是「执行 {@code /locate} 再解析它输出的可点击 {@code /tp} 文本」，
+ * 在 1.21.1 上不可靠（命令输出结构变了），现在改成直连数据层，不再依赖聊天消息格式。
  */
 public final class MaidDriverCommands {
     private static final DynamicCommandExceptionType ERROR_STRUCTURE_INVALID =
             new DynamicCommandExceptionType(id -> Component.translatable("commands.locate.structure.invalid", id));
-    private static final Pattern TP_COMMAND_PATTERN = Pattern.compile(
-            "^/tp\\s+\\S+\\s+(-?\\d+(?:\\.\\d+)?)\\s+(~|-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)$");
+    /** 与原版 /locate structure 一致：最大搜索半径（单位是区块）。 */
+    private static final int STRUCTURE_SEARCH_RADIUS = 100;
+    /** 与原版 /locate biome 一致。 */
+    private static final int BIOME_SEARCH_RADIUS = 6400;
+    private static final int BIOME_HORIZONTAL_RESOLUTION = 32;
+    private static final int BIOME_VERTICAL_RESOLUTION = 64;
+    /** 与原版 /locate poi 一致。 */
+    private static final int POI_SEARCH_RADIUS = 256;
 
     private MaidDriverCommands() {
     }
@@ -132,25 +148,25 @@ public final class MaidDriverCommands {
         return Commands.literal(literal)
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.argument("structure", ResourceOrTagKeyArgument.resourceOrTagKey(Registries.STRUCTURE))
-                        .executes(ctx -> locateAndSetDestination(ctx.getSource(), "structure",
+                        .executes(ctx -> locateStructure(ctx.getSource(),
                                 ResourceOrTagKeyArgument.getResourceOrTagKey(
-                                        ctx, "structure", Registries.STRUCTURE, ERROR_STRUCTURE_INVALID).asPrintable())));
+                                        ctx, "structure", Registries.STRUCTURE, ERROR_STRUCTURE_INVALID))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> biomeBranch(String literal, CommandBuildContext context) {
         return Commands.literal(literal)
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.argument("biome", ResourceOrTagArgument.resourceOrTag(context, Registries.BIOME))
-                        .executes(ctx -> locateAndSetDestination(ctx.getSource(), "biome",
-                                ResourceOrTagArgument.getResourceOrTag(ctx, "biome", Registries.BIOME).asPrintable())));
+                        .executes(ctx -> locateBiome(ctx.getSource(),
+                                ResourceOrTagArgument.getResourceOrTag(ctx, "biome", Registries.BIOME))));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> poiBranch(String literal, CommandBuildContext context) {
         return Commands.literal(literal)
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.argument("poi", ResourceOrTagArgument.resourceOrTag(context, Registries.POINT_OF_INTEREST_TYPE))
-                        .executes(ctx -> locateAndSetDestination(ctx.getSource(), "poi",
-                                ResourceOrTagArgument.getResourceOrTag(ctx, "poi", Registries.POINT_OF_INTEREST_TYPE).asPrintable())));
+                        .executes(ctx -> locatePoi(ctx.getSource(),
+                                ResourceOrTagArgument.getResourceOrTag(ctx, "poi", Registries.POINT_OF_INTEREST_TYPE))));
     }
 
     private static int setDest(CommandSourceStack source, double x, double y, double z, String name) {
@@ -162,11 +178,85 @@ public final class MaidDriverCommands {
         return 1;
     }
 
-    /**
-     * 在玩家当前维度执行原版 {@code /locate <type> <target>}，拦截输出消息里的 {@code /tp} 坐标，
-     * 提示定位结果与距离，再交给 {@link ServerDestinations} 设置目的地。
-     */
-    private static int locateAndSetDestination(CommandSourceStack source, String locateType, String targetArg)
+    // ------------------------------------------------------------------ locate
+
+    private static int locateStructure(CommandSourceStack source,
+                                       ResourceOrTagKeyArgument.Result<Structure> arg)
+            throws CommandSyntaxException {
+        BlockPos found = findStructure(source.getLevel(), BlockPos.containing(source.getPosition()), arg);
+        if (found == null) {
+            source.sendFailure(Component.translatable("commands.locate.structure.not_found", arg.asPrintable()));
+            return 0;
+        }
+        // 结构定位只给 X/Z（原版也显示 ~），高度交给目标处地表重算
+        return navigateTo(source, new BlockPos(found.getX(), -1, found.getZ()), arg.asPrintable());
+    }
+
+    /** 原版 /locate structure 的查找内核；找不到返回 {@code null}。 */
+    @Nullable
+    public static BlockPos findStructure(ServerLevel level, BlockPos origin,
+                                         ResourceOrTagKeyArgument.Result<Structure> arg) {
+        Registry<Structure> registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+        HolderSet<Structure> holders = resolveStructureHolders(arg, registry);
+        if (holders == null) {
+            return null;
+        }
+        Pair<BlockPos, Holder<Structure>> found = level.getChunkSource().getGenerator()
+                .findNearestMapStructure(level, holders, origin, STRUCTURE_SEARCH_RADIUS, false);
+        return found == null ? null : found.getFirst();
+    }
+
+    /** 把「结构 ID 或结构标签」解析成一个具体的 HolderSet，等价于原版 /locate 的那一步。 */
+    private static HolderSet<Structure> resolveStructureHolders(ResourceOrTagKeyArgument.Result<Structure> arg,
+                                                               Registry<Structure> registry) {
+        Either<ResourceKey<Structure>, TagKey<Structure>> either = arg.unwrap();
+        if (either.left().isPresent()) {
+            return registry.getHolder(either.left().get()).map(HolderSet::direct).orElse(null);
+        }
+        if (either.right().isPresent()) {
+            return registry.getTag(either.right().get()).orElse(null);
+        }
+        return null;
+    }
+
+    private static int locateBiome(CommandSourceStack source, ResourceOrTagArgument.Result<Biome> arg)
+            throws CommandSyntaxException {
+        BlockPos found = findBiome(source.getLevel(), BlockPos.containing(source.getPosition()), arg);
+        if (found == null) {
+            source.sendFailure(Component.translatable("commands.locate.biome.not_found", arg.asPrintable()));
+            return 0;
+        }
+        return navigateTo(source, found, arg.asPrintable());
+    }
+
+    /** 原版 /locate biome 的查找内核；找不到返回 {@code null}。 */
+    @Nullable
+    public static BlockPos findBiome(ServerLevel level, BlockPos origin, ResourceOrTagArgument.Result<Biome> arg) {
+        Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(
+                arg, origin, BIOME_SEARCH_RADIUS, BIOME_HORIZONTAL_RESOLUTION, BIOME_VERTICAL_RESOLUTION);
+        return found == null ? null : found.getFirst();
+    }
+
+    private static int locatePoi(CommandSourceStack source, ResourceOrTagArgument.Result<PoiType> arg)
+            throws CommandSyntaxException {
+        BlockPos found = findPoi(source.getLevel(), BlockPos.containing(source.getPosition()), arg);
+        if (found == null) {
+            source.sendFailure(Component.translatable("commands.locate.poi.not_found", arg.asPrintable()));
+            return 0;
+        }
+        return navigateTo(source, found, arg.asPrintable());
+    }
+
+    /** 原版 /locate poi 的查找内核；找不到返回 {@code null}。 */
+    @Nullable
+    public static BlockPos findPoi(ServerLevel level, BlockPos origin, ResourceOrTagArgument.Result<PoiType> arg) {
+        Optional<Pair<Holder<PoiType>, BlockPos>> found = level.getPoiManager()
+                .findClosestWithType(arg, origin, POI_SEARCH_RADIUS, PoiManager.Occupancy.ANY);
+        return found.map(Pair::getSecond).orElse(null);
+    }
+
+    /** 定位成功后的统一出口：报坐标与距离，再把目的地交给代驾流程。 */
+    private static int navigateTo(CommandSourceStack source, BlockPos target, String label)
             throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ServerLevel level = source.getLevel();
@@ -176,114 +266,15 @@ public final class MaidDriverCommands {
             return 0;
         }
 
-        CapturingCommandSource capture = new CapturingCommandSource();
-        CommandSourceStack locateSource = new CommandSourceStack(
-                capture,
-                source.getPosition(),
-                source.getRotation(),
-                level,
-                2,
-                source.getTextName(),
-                source.getDisplayName(),
-                source.getServer(),
-                source.getEntity());
-
-        source.getServer().getCommands().performPrefixedCommand(locateSource, "locate " + locateType + " " + targetArg);
-
-        LocatedCoord located = extractCoordinates(capture.messages);
-        if (located == null) {
-            Component failure = capture.lastMessage();
-            source.sendFailure(failure != null
-                    ? failure
-                    : Component.translatable("message.maid_driver.locate_failed", targetArg));
-            return 0;
-        }
-
-        int blockX = Mth.floor(located.x());
-        int blockZ = Mth.floor(located.z());
-        String yLabel = located.y() < 0.0D ? "~" : String.valueOf(Mth.floor(located.y()));
-        double distance = Math.sqrt(player.distanceToSqr(located.x(), located.y(), located.z()));
-        String distanceText = String.format("%.0f", distance);
+        String distanceText = String.format("%.0f",
+                Math.sqrt(player.distanceToSqr(target.getX(), target.getY(), target.getZ())));
+        // 结构定位的高度未知（-1 哨兵），聊天里按原版习惯显示 ~
+        String yLabel = target.getY() < 0 ? "~" : String.valueOf(target.getY());
         source.sendSuccess(() -> Component.translatable("message.maid_driver.locate_success",
-                targetArg, blockX, yLabel, blockZ, distanceText), false);
+                label, target.getX(), yLabel, target.getZ(), distanceText), false);
 
         ServerDestinations.setDestination(player, level.dimension().location(),
-                located.x(), located.y(), located.z(), targetArg);
+                target.getX(), target.getY(), target.getZ(), label);
         return 1;
-    }
-
-    @Nullable
-    private static LocatedCoord extractCoordinates(List<Component> messages) {
-        for (Component msg : messages) {
-            LocatedCoord coord = extractFromComponent(msg);
-            if (coord != null) {
-                return coord;
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static LocatedCoord extractFromComponent(Component component) {
-        ClickEvent clickEvent = component.getStyle().getClickEvent();
-        if (clickEvent != null && clickEvent.getAction() == ClickEvent.Action.SUGGEST_COMMAND) {
-            Matcher matcher = TP_COMMAND_PATTERN.matcher(clickEvent.getValue().trim());
-            if (matcher.matches()) {
-                double x = Double.parseDouble(matcher.group(1));
-                String yRaw = matcher.group(2);
-                double y = "~".equals(yRaw) ? -1.0D : Double.parseDouble(yRaw);
-                double z = Double.parseDouble(matcher.group(3));
-                return new LocatedCoord(x, y, z);
-            }
-        }
-        if (component.getContents() instanceof TranslatableContents tc) {
-            for (Object arg : tc.getArgs()) {
-                if (arg instanceof Component argComponent) {
-                    LocatedCoord coord = extractFromComponent(argComponent);
-                    if (coord != null) {
-                        return coord;
-                    }
-                }
-            }
-        }
-        for (Component sibling : component.getSiblings()) {
-            LocatedCoord coord = extractFromComponent(sibling);
-            if (coord != null) {
-                return coord;
-            }
-        }
-        return null;
-    }
-
-    private record LocatedCoord(double x, double y, double z) {
-    }
-
-    private static final class CapturingCommandSource implements CommandSource {
-        private final List<Component> messages = new ArrayList<>();
-
-        @Override
-        public void sendSystemMessage(Component component) {
-            this.messages.add(component);
-        }
-
-        @Override
-        public boolean acceptsSuccess() {
-            return true;
-        }
-
-        @Override
-        public boolean acceptsFailure() {
-            return true;
-        }
-
-        @Override
-        public boolean shouldInformAdmins() {
-            return false;
-        }
-
-        @Nullable
-        private Component lastMessage() {
-            return this.messages.isEmpty() ? null : this.messages.get(this.messages.size() - 1);
-        }
     }
 }

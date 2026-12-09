@@ -19,11 +19,11 @@ import winefox.maiddriver.drive.MaidFlightService;
 /**
  * 扫帚自动驾驶（借鉴 maid_storage_manager_extension 的 {@code EntityBroomMixin}，MIT，作者 hzbj）。
  *
- * <p>注入点全部用 TLM 生产 jar 的 SRG 名 + {@code remap = false}，因此不需要 refmap：
+ * <p>注入点用 1.21.1 的 Mojang 名 + {@code remap = false}（Target 是 TLM 的扫帚，不是原版类）：
  * <ul>
- *   <li>{@code m_8097_} defineSynchedData —— 注册 AUTOPILOT 同步数据；</li>
- *   <li>{@code m_6688_} getControllingPassenger —— 自动驾驶时返回 null（玩家按键不再控制扫帚）；</li>
- *   <li>{@code m_7023_} travel —— 自动驾驶时直接取消（冻结原版物理，避免和我们抢位置）。</li>
+ *   <li>{@code defineSynchedData} —— 注册 AUTOPILOT 同步数据；</li>
+ *   <li>{@code getControllingPassenger} —— 自动驾驶时返回 null（玩家按键不再控制扫帚）；</li>
+ *   <li>{@code travel} —— 自动驾驶时直接取消（冻结原版物理，避免和我们抢位置）。</li>
  * </ul>
  *
  * <p>刻意**不**往扫帚 NBT 里写自动驾驶标记：飞行的权威是女仆身上的代驾数据，
@@ -36,9 +36,10 @@ public abstract class EntityBroomMixin implements BroomAutopilot {
     private static final EntityDataAccessor<Boolean> MAID_DRIVER_AUTOPILOT =
             SynchedEntityData.defineId(EntityBroom.class, EntityDataSerializers.BOOLEAN);
 
-    @Inject(method = "m_8097_()V", at = @At("TAIL"), remap = false)
-    private void maidDriver$defineAutopilot(CallbackInfo ci) {
-        this.maidDriver$entity().getEntityData().define(MAID_DRIVER_AUTOPILOT, false);
+    @Inject(method = "defineSynchedData(Lnet/minecraft/network/syncher/SynchedEntityData$Builder;)V",
+            at = @At("TAIL"), remap = false)
+    private void maidDriver$defineAutopilot(SynchedEntityData.Builder builder, CallbackInfo ci) {
+        builder.define(MAID_DRIVER_AUTOPILOT, false);
     }
 
     @Override
@@ -58,7 +59,7 @@ public abstract class EntityBroomMixin implements BroomAutopilot {
     }
 
     /** 自动驾驶时不认玩家为控制者 → 玩家按键无效，扫帚由女仆/AI 控制。 */
-    @Inject(method = "m_6688_()Lnet/minecraft/world/entity/LivingEntity;",
+    @Inject(method = "getControllingPassenger()Lnet/minecraft/world/entity/LivingEntity;",
             at = @At("HEAD"), cancellable = true, remap = false)
     private void maidDriver$revokePlayerControl(CallbackInfoReturnable<LivingEntity> cir) {
         if (this.maidDriver$isAutopilot()) {
@@ -67,7 +68,7 @@ public abstract class EntityBroomMixin implements BroomAutopilot {
     }
 
     /** 冻结原版 travel：位置完全由 {@link MaidFlightService} 每 tick 直接 move 驱动。 */
-    @Inject(method = "m_7023_(Lnet/minecraft/world/phys/Vec3;)V",
+    @Inject(method = "travel(Lnet/minecraft/world/phys/Vec3;)V",
             at = @At("HEAD"), cancellable = true, remap = false)
     private void maidDriver$freezeTravel(Vec3 movement, CallbackInfo ci) {
         if (this.maidDriver$isAutopilot()) {

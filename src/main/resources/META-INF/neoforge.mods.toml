@@ -1,6 +1,6 @@
 modLoader="javafml"
-loaderVersion="[47,)"
-license="MIT"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
 issueTrackerURL="https://github.com/${github_owner}/${github_repo}/issues"
 
 [[mods]]
@@ -12,62 +12,72 @@ authors="${mod_authors}"
 description='''
 Adds the "Chauffeur" job to Touhou Little Maid.
 Ride Marisa's Broom with a maid on the back; she takes over navigation and flies you to the
-destination you marked on Xaero's World Map, JourneyMap or Diorama, found with Explorer's
-Compass / Nature's Compass, or typed with /maiddriver set <x> <y> <z>.
+destination read from a vanilla map or treasure map (Shift + right-click), pointed to by a
+thrown Eye of Ender, or typed with /maiddriver set <x> <y> <z>.
 '''
 
+[[mixins]]
+config="maid_driver.mixins.json"
+
+[[mixins]]
+config="maid_driver.xaero.mixins.json"
+
+[[mixins]]
+config="maid_driver.diorama.mixins.json"
+
 [[dependencies.${mod_id}]]
-    modId="forge"
-    mandatory=true
-    versionRange="[47,)"
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="minecraft"
-    mandatory=true
-    versionRange="[1.20.1,1.21)"
+    type="required"
+    versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="touhou_little_maid"
-    mandatory=true
+    type="required"
     versionRange="[1.5.3,)"
     ordering="NONE"
     side="BOTH"
 
+# 以下是可选的联动模组：装了就多一个目的地入口，没装不影响核心功能。
 [[dependencies.${mod_id}]]
     modId="xaeroworldmap"
-    mandatory=false
-    versionRange="[1.0,)"
-    ordering="AFTER"
-    side="CLIENT"
-
-[[dependencies.${mod_id}]]
-    modId="explorerscompass"
-    mandatory=false
+    type="optional"
     versionRange="[1.0,)"
     ordering="AFTER"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
     modId="journeymap"
-    mandatory=false
+    type="optional"
     versionRange="[1.0,)"
     ordering="AFTER"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
     modId="diorama"
-    mandatory=false
+    type="optional"
     versionRange="[0.6,)"
     ordering="AFTER"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
+    modId="explorerscompass"
+    type="optional"
+    versionRange="[1.0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
     modId="naturescompass"
-    mandatory=false
+    type="optional"
     versionRange="[1.0,)"
     ordering="AFTER"
     side="CLIENT"

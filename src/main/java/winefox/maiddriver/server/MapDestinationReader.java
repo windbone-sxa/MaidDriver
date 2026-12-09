@@ -5,10 +5,13 @@ import java.util.Comparator;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.level.saveddata.maps.MapDecoration;
+import net.minecraft.world.level.saveddata.maps.MapDecorationType;
+import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 /**
@@ -72,13 +75,13 @@ public final class MapDestinationReader {
         }
         List<Marker> markers = new ArrayList<>();
         for (MapDecoration decoration : data.getDecorations()) {
-            Kind kind = kindOf(decoration.getType());
+            Kind kind = kindOf(decoration.type());
             if (kind == null) {
                 continue;
             }
             markers.add(new Marker(kind,
-                    (int) Math.floor(worldCoordinate(data.centerX, decoration.getX(), data.scale)),
-                    (int) Math.floor(worldCoordinate(data.centerZ, decoration.getY(), data.scale))));
+                    (int) Math.floor(worldCoordinate(data.centerX, decoration.x(), data.scale)),
+                    (int) Math.floor(worldCoordinate(data.centerZ, decoration.y(), data.scale))));
         }
         if (markers.isEmpty()) {
             return new ReadResult(List.of(), Reason.EMPTY);
@@ -106,20 +109,22 @@ public final class MapDestinationReader {
     }
 
     @Nullable
-    public static Kind kindOf(MapDecoration.Type type) {
-        if (type == MapDecoration.Type.RED_X) {
+    public static Kind kindOf(Holder<MapDecorationType> type) {
+        if (type.is(MapDecorationTypes.RED_X)) {
             return Kind.TREASURE;
         }
-        if (type == MapDecoration.Type.TARGET_X) {
+        if (type.is(MapDecorationTypes.TARGET_X)) {
             return Kind.TARGET;
         }
-        if (type == MapDecoration.Type.MANSION) {
+        if (type.is(MapDecorationTypes.WOODLAND_MANSION)) {
             return Kind.MANSION;
         }
-        if (type == MapDecoration.Type.MONUMENT) {
+        if (type.is(MapDecorationTypes.OCEAN_MONUMENT)) {
             return Kind.MONUMENT;
         }
-        return type.name().startsWith("BANNER_") ? Kind.BANNER : null;
+        // 1.21 起地图图标是注册表项：旗帜的 assetId 形如 white_banner / red_banner
+        String assetPath = type.value().assetId().getPath();
+        return assetPath.endsWith("_banner") ? Kind.BANNER : null;
     }
 
     private static int priorityOf(Kind kind) {

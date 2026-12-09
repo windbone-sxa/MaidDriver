@@ -22,13 +22,13 @@ import winefox.maiddriver.drive.BroomAutopilot;
  * {@code yBodyRot} 不在同步包内，所以必须两边都把身体/头部朝向锁到 {@code yRot}。
  *
  * <p>只在自动驾驶的扫帚上生效（其余实体走原版逻辑）。目标方法是 MC 的
- * {@code LivingEntity#tickHeadTurn}，用生产 jar 里的 SRG 名 + {@code remap = false}。
+ * {@code LivingEntity#tickHeadTurn}，1.21.1 起直接用 Mojang 名 + {@code remap = false}。
  */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityBroomRotMixin {
 
-    /** m_5632_ = tickHeadTurn(float, float)：原版用来把身体朝向慢慢转向「位移方向」。 */
-    @Inject(method = "m_5632_(FF)F", at = @At("HEAD"), cancellable = true, remap = false)
+    /** tickHeadTurn(float, float)：原版用来把身体朝向慢慢转向「位移方向」。 */
+    @Inject(method = "tickHeadTurn(FF)F", at = @At("HEAD"), cancellable = true, remap = false)
     private void maidDriver$lockBroomRotation(float bodyRotTarget, float walkAnim, CallbackInfoReturnable<Float> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (self instanceof BroomAutopilot autopilot && autopilot.maidDriver$isAutopilot()) {

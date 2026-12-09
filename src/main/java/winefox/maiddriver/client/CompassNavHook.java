@@ -7,15 +7,14 @@ import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import winefox.maiddriver.MaidDriverMod;
 
 /**
@@ -25,29 +24,31 @@ import winefox.maiddriver.MaidDriverMod;
  * <ul>
  *   <li>Screen 类名宽松匹配（官方版与「修改补丁版」FQCN 相同，但不做精确匹配以防换包名）；</li>
  *   <li>反射读 Screen 的 private {@code stack} 字段；</li>
- *   <li>直接读指南针 ItemStack 的 NBT：{@code State}(int，2=FOUND) / {@code FoundX} / {@code FoundZ} /
- *       {@code StructureKey} 或 {@code BiomeKey}。</li>
+ *   <li>反射拿两个 mod 主类里的 {@link DataComponentType} 常量，再 {@code stack.get(...)} 读状态。
+ *       1.21 起物品数据从 NBT 换成了 DataComponent，键名也变成了字段名（见下）。</li>
  * </ul>
  *
  * <p><b>取值必须严格</b>（这里踩过坑）：
  * <ol>
- *   <li>物品 NBT 里必须带**和界面种类一致**的键：探险者界面要 {@code StructureKey}、自然罗盘界面要
- *       {@code BiomeKey} —— 否则可能读到另一个指南针（比如自然罗盘的群系坐标）的旧数据；</li>
- *   <li>必须 {@code State == FOUND} 才允许导航。搜索是异步的，{@code SEARCHING} 期间顶层的
- *       {@code FoundX/FoundZ} **还是上一次搜索的结果** —— 早先这里用「{@code HaveSearched} 有历史记录」
- *       当兜底，导致搜索还没完成按钮就出现、点下去拿到上一次的坐标（表现为「明明搜的是丛林神庙，
- *       却飞去了上一次的目的地」）。现在只认当前这次搜索的结果。</li>
+ *   <li>必须带**和界面种类一致**的 ID 组件：探险者界面要 {@code STRUCTURE_ID_COMPONENT}、自然罗盘界面要
+ *       {@code BIOME_ID} —— 否则可能读到另一个指南针的旧坐标；</li>
+ *   <li>必须 {@code COMPASS_STATE == FOUND(2)} 才允许导航。搜索是异步的，{@code SEARCHING} 期间
+ *       {@code FOUND_X/FOUND_Z} **还是上一次搜索的结果**，早用「有历史记录」当兜底会飞到上一个目的地；</li>
  *   <li>点击那一刻再读一次（界面开着期间物品可能被同步成新状态）。</li>
  * </ol>
  *
  * <p>任何一步失败都静默跳过（按钮不出现 / 点击无效），绝不把异常抛进事件总线。
  */
-@Mod.EventBusSubscriber(modid = MaidDriverMod.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = MaidDriverMod.MOD_ID, value = Dist.CLIENT)
 public final class CompassNavHook {
-    /** CompassState.FOUND.getID() */
+    /** CompassState.FOUND —— 两个 mod 的枚举顺序一致（INACTIVE/SEARCHING/FOUND/NOT_FOUND）。 */
     private static final int STATE_FOUND = 2;
     private static final int BUTTON_WIDTH = 110;
     private static final int BUTTON_HEIGHT = 20;
+
+    private static final String EXPLORERS_CLASS = "com.chaosthedude.explorerscompass.ExplorersCompass";
+    private static final String NATURES_CLASS = "com.chaosthedude.naturescompass.NaturesCompass";
+
     /** 反射字段缓存（类 → Field）。 */
     private static final Map<Class<?>, Field> STACK_FIELDS = new WeakHashMap<>();
 
@@ -177,23 +178,61 @@ public final class CompassNavHook {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        CompoundTag tag = stack.getTag();
-        if (tag == null) {
+        String idField = explorers ? "STRUCTURE_ID_COMPONENT" : "BIOME_ID";
+        // 1) 必须是对应种类的指南针：避免误读另一个指南针的旧坐标
+        if (!(readComponent(stack, explorers, idField) instanceof String key) || key.isEmpty()) {
             return null;
         }
-        String kindKey = explorers ? "StructureKey" : "BiomeKey";
-        // 1) 必须是对应种类的指南针：避免误读另一个指南针的旧坐标（两 mod 的 State/FoundX/FoundZ 键名一样）
-        if (!tag.contains(kindKey, Tag.TAG_STRING)) {
+        // 2) 必须搜索完成且找到：SEARCHING 时 FOUND_X/FOUND_Z 还是上一次的结果
+        if (!(readComponent(stack, explorers, "COMPASS_STATE") instanceof Integer state) || state != STATE_FOUND) {
             return null;
         }
-        // 2) 必须搜索完成且找到：SEARCHING 时 FoundX/FoundZ 还是上一次的结果
-        if (tag.getInt("State") != STATE_FOUND) {
+        if (!(readComponent(stack, explorers, "FOUND_X") instanceof Integer x)
+                || !(readComponent(stack, explorers, "FOUND_Z") instanceof Integer z)) {
             return null;
         }
-        if (!tag.contains("FoundX", Tag.TAG_INT) || !tag.contains("FoundZ", Tag.TAG_INT)) {
-            return null;
+        return new Target(x, z, key);
+    }
+
+    /**
+     * 读指南针物品上的 DataComponent。
+     *
+     * <p>两个 mod 的字段名不一样（探险者的 {@code COMPASS_STATE_COMPONENT} vs 自然罗盘的
+     * {@code COMPASS_STATE}），这里统一按「自然罗盘名 + 探险者名」两套候选尝试。
+     */
+    @Nullable
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object readComponent(ItemStack stack, boolean explorers, String baseName) {
+        String className = explorers ? EXPLORERS_CLASS : NATURES_CLASS;
+        for (String fieldName : candidateFields(explorers, baseName)) {
+            try {
+                Class<?> cls = Class.forName(className);
+                Object raw = cls.getField(fieldName).get(null);
+                if (raw instanceof DataComponentType type) {
+                    return stack.get(type);
+                }
+            } catch (Throwable ignored) {
+                // 换下一个候选名
+            }
         }
-        return new Target(tag.getInt("FoundX"), tag.getInt("FoundZ"), tag.getString(kindKey));
+        return null;
+    }
+
+    private static String[] candidateFields(boolean explorers, String baseName) {
+        return switch (baseName) {
+            case "COMPASS_STATE" -> explorers
+                    ? new String[]{"COMPASS_STATE_COMPONENT", "COMPASS_STATE"}
+                    : new String[]{"COMPASS_STATE", "COMPASS_STATE_COMPONENT"};
+            case "FOUND_X" -> explorers
+                    ? new String[]{"FOUND_X_COMPONENT", "FOUND_X"}
+                    : new String[]{"FOUND_X", "FOUND_X_COMPONENT"};
+            case "FOUND_Z" -> explorers
+                    ? new String[]{"FOUND_Z_COMPONENT", "FOUND_Z"}
+                    : new String[]{"FOUND_Z", "FOUND_Z_COMPONENT"};
+            case "STRUCTURE_ID_COMPONENT" -> new String[]{"STRUCTURE_ID_COMPONENT", "STRUCTURE_ID"};
+            case "BIOME_ID" -> new String[]{"BIOME_ID", "BIOME_KEY"};
+            default -> new String[]{baseName};
+        };
     }
 
     /** 先反射 Screen 的 private {@code stack}；反射失败才退化为「玩家手持的同类指南针」。 */
@@ -235,12 +274,12 @@ public final class CompassNavHook {
         return null;
     }
 
-    /** 物品是不是「对应种类的指南针」（只按 NBT 键判断，不需要引用对方的类）。 */
+    /** 物品是不是「对应种类的指南针」（只按 DataComponent 判断，不需要引用对方的类）。 */
     private static boolean isCompassKind(@Nullable ItemStack stack, boolean explorers) {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        CompoundTag tag = stack.getTag();
-        return tag != null && tag.contains(explorers ? "StructureKey" : "BiomeKey", Tag.TAG_STRING);
+        return readComponent(stack, explorers, explorers ? "STRUCTURE_ID_COMPONENT" : "BIOME_ID")
+                instanceof String key && !key.isEmpty();
     }
 }

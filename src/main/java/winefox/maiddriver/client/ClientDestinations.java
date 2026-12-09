@@ -1,17 +1,16 @@
 package winefox.maiddriver.client;
 
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.PacketDistributor;
 import winefox.maiddriver.MaidDriverMod;
 import winefox.maiddriver.network.ClearDestinationMessage;
-import winefox.maiddriver.network.NetworkHandler;
 import winefox.maiddriver.network.SetDestinationMessage;
 
 /**
  * 客户端发包工具：把目的地交给服务端的女仆。
  *
  * <p>这里**不再**自己弹提示：服务端在 {@code ServerDestinations} 里会按结果回
- * 「出发 / 已排队 / 正在给别人代驾 / 附近没有代驾女仆」——客户端再弹一次只会重复（
- * 而且之前那条提示用的 lang key 还漏了）。
+ * 「出发 / 已排队 / 正在给别人代驾 / 附近没有代驾女仆」——客户端再弹一次只会重复。
  */
 public final class ClientDestinations {
 
@@ -23,7 +22,7 @@ public final class ClientDestinations {
      */
     public static void send(ResourceLocation dimension, double x, double y, double z, String name) {
         try {
-            NetworkHandler.CHANNEL.sendToServer(new SetDestinationMessage(dimension, x, y, z, name));
+            PacketDistributor.sendToServer(new SetDestinationMessage(dimension, x, y, z, name));
         } catch (Throwable t) {
             MaidDriverMod.LOGGER.warn("[Maid Driver] failed to send destination", t);
         }
@@ -31,7 +30,7 @@ public final class ClientDestinations {
 
     public static void clear() {
         try {
-            NetworkHandler.CHANNEL.sendToServer(new ClearDestinationMessage());
+            PacketDistributor.sendToServer(new ClearDestinationMessage());
         } catch (Throwable t) {
             MaidDriverMod.LOGGER.warn("[Maid Driver] failed to send clear", t);
         }

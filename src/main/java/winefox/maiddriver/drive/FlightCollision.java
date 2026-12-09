@@ -35,7 +35,8 @@ final class FlightCollision {
         double top = box.maxY;
         double halfWidth = Math.max(box.getXsize(), box.getZsize()) * 0.5;
         for (Entity passenger : broom.getPassengers()) {
-            double feet = broom.getY() + broom.getPassengersRidingOffset() + passenger.getMyRidingOffset();
+            // 1.21 起改用世界坐标的乘客骑乘位置（旧版是「实体 Y + 两个偏移」）
+            double feet = broom.getPassengerRidingPosition(passenger).y;
             bottom = Math.min(bottom, feet);
             top = Math.max(top, feet + passenger.getBbHeight());
             halfWidth = Math.max(halfWidth, 0.35 + passenger.getBbWidth() * 0.5);
