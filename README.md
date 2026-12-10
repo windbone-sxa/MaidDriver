@@ -11,7 +11,9 @@
 | Forge | 1.20.1 | Forge **47.x** | 17 | `MaidDriver-forge-<版本>.jar` |
 | NeoForge | 1.21.1 | NeoForge **21.1.178+** | 21 | `MaidDriver-neoforge-<版本>.jar` |
 
-**前置模组**：车万女仆 (Touhou Little Maid) **1.4.0+**。
+**前置模组**：车万女仆 (Touhou Little Maid)，不限版本。
+
+可选联动（不装也能正常运行，同样不限版本）：Xaero 世界地图 / 小地图、旅行地图 JourneyMap、Diorama、探险者指南针、自然罗盘。
 
 ## 功能
 
