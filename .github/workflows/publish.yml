@@ -75,7 +75,7 @@ jobs:
       - name: Publish
         uses: Kira-NT/mc-publish@v3
         with:
-          files: build/libs/maid-driver-*.jar
+          files: build/libs/MaidDriver-*.jar
 
           modrinth-id: ${{ vars.MODRINTH_ID }}
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
