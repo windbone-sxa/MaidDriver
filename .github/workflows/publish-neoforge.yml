@@ -1,25 +1,21 @@
 name: Publish NeoForge 1.21.1
 
-# NeoForge 1.21.1 分支（1.21.1-neoforge）的发布流程。
+# 正常发布走 main 分支的 .github/workflows/publish.yml：
+# 一次 GitHub Release 会同时构建 Forge 与 NeoForge，两个 jar 都挂到同一个 Release。
 #
-# 与 main 的 publish.yml 分开，避免互相触发：
-#   - 推 `*-neoforge` 的 tag（例如 1.1.0-neoforge）触发，或手动 Run workflow；
-#   - 构建 1.21.1-neoforge 分支，把 jar 传到 Modrinth / CurseForge（不动 GitHub Release）。
+# 这个 workflow 只保留为「单独补发 NeoForge」的手动入口，不再监听 `*-neoforge` tag。
 #
 # 复用的 Secrets / Variables（与 1.20.1 版共用同一个项目和同一套密钥）：
 #   Secrets:   MODRINTH_TOKEN / CURSEFORGE_TOKEN
 #   Variables: MODRINTH_ID / CURSEFORGE_ID
 
 on:
-  push:
-    tags:
-      - '*-neoforge'
   workflow_dispatch:
     inputs:
       version:
         description: '发布版本号（必须与 gradle.properties 的 mod_version 一致）'
         required: true
-        default: '1.1.0'
+        default: '1.1.2'
 
 permissions:
   contents: read
