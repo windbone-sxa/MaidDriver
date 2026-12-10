@@ -45,44 +45,10 @@ config="maid_driver.diorama.mixins.json"
 [[dependencies.${mod_id}]]
     modId="touhou_little_maid"
     type="required"
-    # 1.21.1 线上 TLM 从 1.4.2 起，1.4.2 / 1.3.8 的 API 已逐版 javap 核对，与 1.5.4 完全一致
-    versionRange="[1.4.0,)"
+    # 只要求存在，不限定版本：车万女仆的版本差异交给运行期处理。
     ordering="NONE"
     side="BOTH"
 
-# 以下是可选的联动模组：装了就多一个目的地入口，没装不影响核心功能。
-# 下限都按 NeoForge 21.1.1 + 车万女仆 1.4.0 的实测包里实际装过的版本写。
-[[dependencies.${mod_id}]]
-    modId="xaeroworldmap"
-    type="optional"
-    versionRange="[1.38.9,)"
-    ordering="AFTER"
-    side="CLIENT"
-
-[[dependencies.${mod_id}]]
-    modId="journeymap"
-    type="optional"
-    versionRange="[6.0.0,)"
-    ordering="AFTER"
-    side="CLIENT"
-
-[[dependencies.${mod_id}]]
-    modId="diorama"
-    type="optional"
-    versionRange="[0.6,)"
-    ordering="AFTER"
-    side="CLIENT"
-
-[[dependencies.${mod_id}]]
-    modId="explorerscompass"
-    type="optional"
-    versionRange="[3.0.1,)"
-    ordering="AFTER"
-    side="CLIENT"
-
-[[dependencies.${mod_id}]]
-    modId="naturescompass"
-    type="optional"
-    versionRange="[3.0.3,)"
-    ordering="AFTER"
-    side="CLIENT"
+# 联动模组（Xaero 世界地图 / JourneyMap / Diorama / 探险者指南针 / 自然罗盘）
+# 一律不做依赖声明、也不限定版本：入口全部由代码在运行期探测
+# （mixin 插件查 classpath、指南针走反射），没装就静默跳过，装了任意版本都能用。
