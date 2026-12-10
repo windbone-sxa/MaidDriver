@@ -28,9 +28,9 @@ config="maid_driver.diorama.mixins.json"
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    # 已在 NeoForge 21.1.1（21.1 线最低版本）实测通过，之后每个 21.1.x 补丁都向后兼容。
+    # 已在 NeoForge 21.1.1 实测通过，但模组元数据下限按发布要求定在 21.1.178。
     # 本模组只用到 1.21.1 就稳定存在的 API（PayloadRegistrar / EntityTickEvent 等）。
-    versionRange="[21.1.1,)"
+    versionRange="[21.1.178,)"
     ordering="NONE"
     side="BOTH"
 
