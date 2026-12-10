@@ -28,21 +28,24 @@ config="maid_driver.diorama.mixins.json"
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    versionRange="[${neo_version},)"
+    # 21.1.x 全线都允许：本模组只用到 1.21.1 就稳定存在的 API（PayloadRegistrar / EntityTickEvent 等）
+    versionRange="[21.1.0,)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="minecraft"
     type="required"
-    versionRange="${minecraft_version_range}"
+    # 只声明 1.21.1：跨小版本（1.21.2+）原版 API 有变动，装了会崩，宁可让 FML 拦住
+    versionRange="[1.21.1,1.21.2)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="touhou_little_maid"
     type="required"
-    versionRange="[1.5.3,)"
+    # 1.21.1 线上最老的 TLM 是 1.4.2，这里从 1.4.0 起放行，1.5.x 自然都在范围内
+    versionRange="[1.4.0,)"
     ordering="NONE"
     side="BOTH"
 
