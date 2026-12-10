@@ -28,8 +28,9 @@ config="maid_driver.diorama.mixins.json"
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    # 21.1.x 全线都允许：本模组只用到 1.21.1 就稳定存在的 API（PayloadRegistrar / EntityTickEvent 等）
-    versionRange="[21.1.0,)"
+    # 已在 NeoForge 21.1.1（21.1 线最低版本）实测通过，之后每个 21.1.x 补丁都向后兼容。
+    # 本模组只用到 1.21.1 就稳定存在的 API（PayloadRegistrar / EntityTickEvent 等）。
+    versionRange="[21.1.1,)"
     ordering="NONE"
     side="BOTH"
 
@@ -44,7 +45,7 @@ config="maid_driver.diorama.mixins.json"
 [[dependencies.${mod_id}]]
     modId="touhou_little_maid"
     type="required"
-    # 1.21.1 线上最老的 TLM 是 1.4.2，这里从 1.4.0 起放行，1.5.x 自然都在范围内
+    # 1.21.1 线上 TLM 从 1.4.2 起，1.4.2 / 1.3.8 的 API 已逐版 javap 核对，与 1.5.4 完全一致
     versionRange="[1.4.0,)"
     ordering="NONE"
     side="BOTH"
