@@ -22,6 +22,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -67,6 +68,7 @@ public final class MaidDriverCommands {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     return setDest(ctx.getSource(), player.getX(), player.getY(), player.getZ(), "here");
                 }))
+                .then(Commands.literal("death").executes(ctx -> navigateToDeathPoint(ctx.getSource())))
                 .then(Commands.literal("clear").executes(ctx -> {
                     ServerDestinations.clearDestination(ctx.getSource().getPlayerOrException());
                     return 1;
@@ -159,6 +161,26 @@ public final class MaidDriverCommands {
             return 0;
         }
         ServerDestinations.setDestination(player, player.level().dimension().location(), x, y, z, name);
+        return 1;
+    }
+
+    /** {@code /maiddriver death}：把最近一次死亡点设为目的地。 */
+    private static int navigateToDeathPoint(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        DeathPointEvents.DeathPoint point = DeathPointEvents.last(player);
+        if (point == null) {
+            source.sendFailure(Component.translatable("message.maid_driver.no_death_point"));
+            return 0;
+        }
+        ResourceLocation dimension = point.dimension();
+        if (!player.level().dimension().location().equals(dimension)) {
+            source.sendFailure(Component.translatable("message.maid_driver.death_point_other_dimension",
+                    dimension.toString()));
+            return 0;
+        }
+        ServerDestinations.setDestination(player, dimension,
+                point.x() + 0.5D, point.y(), point.z() + 0.5D,
+                Component.translatable("message.maid_driver.death_point").getString());
         return 1;
     }
 

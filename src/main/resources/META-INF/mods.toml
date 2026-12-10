@@ -33,7 +33,8 @@ Compass / Nature's Compass, or typed with /maiddriver set <x> <y> <z>.
 [[dependencies.${mod_id}]]
     modId="touhou_little_maid"
     mandatory=true
-    # 只要求存在，不限定版本：车万女仆的版本差异交给运行期处理。
+    # 不限制版本，但必须写出来：FML 把「没写 versionRange」当成空范围，空范围不匹配任何版本。
+    versionRange="[0,)"
     ordering="NONE"
     side="BOTH"
 

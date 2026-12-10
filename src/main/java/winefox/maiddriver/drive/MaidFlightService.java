@@ -5,11 +5,13 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import winefox.maiddriver.MaidDriverConfig;
 import winefox.maiddriver.task.DriveData;
 
 /** 接入车万女仆的原版骑乘；落点安全柱规则参考 maid_storage_manager_extension（MIT，hzbj）。 */
@@ -19,6 +21,8 @@ public final class MaidFlightService {
     private static final double STAND_OFFSET = 0.40;
     /** 跟随末影之眼时飞在它下方多少格：贴近一点，掉落的末影之眼才会落进玩家的拾取范围。 */
     private static final double FOLLOW_BELOW = 1.0;
+    /** HUD 刷新间隔（tick）。 */
+    private static final int HUD_INTERVAL = 10;
 
     private MaidFlightService() {}
 
@@ -32,6 +36,7 @@ public final class MaidFlightService {
         FlightCollision collision = new FlightCollision(level, broom);
         BlockPos anchor = BlockPos.containing(target);
         ServerPlayer rider = broom.getFirstPassenger() instanceof ServerPlayer player ? player : null;
+        sendHud(rider, broom, data, target);
         double distance = FlightPilot.horizontalDistance(broom.position(), target);
         if (pilot.pendingLanding() == null && !pilot.landingUnavailable() && distance <= LANDING_SCAN_DISTANCE) {
             searchLanding(level, data, pilot, collision, broom.position(), anchor);
@@ -77,8 +82,42 @@ public final class MaidFlightService {
         FlightPilot pilot = data.flightPilot();
         FlightCollision collision = new FlightCollision(level, broom);
         ServerPlayer rider = broom.getFirstPassenger() instanceof ServerPlayer player ? player : null;
+        sendHud(rider, broom, data, target);
         double y = Mth.clamp(target.y - FOLLOW_BELOW, collision.lowestY(), collision.highestY());
         return fly(level, maid, broom, pilot, collision, new Vec3(target.x, y, target.z), false, rider);
+    }
+
+    /**
+     * 每 {@link #HUD_INTERVAL} tick 给骑手发一条状态：剩余距离、当前速度、预计到达时间。
+     *
+     * <p>速度用「上次刷新到现在的位移 ÷ 间隔」算，不用 {@code getDeltaMovement()}——飞行是直接
+     * {@code setPos} 驱动的，速度向量恒为 0。
+     */
+    private static void sendHud(@Nullable ServerPlayer rider, EntityBroom broom, DriveData.Data data, Vec3 target) {
+        if (rider == null || !MaidDriverConfig.hudEnabled()) {
+            return;
+        }
+        int cooldown = data.hudCooldown();
+        if (cooldown > 0) {
+            data.hudCooldown(cooldown - 1);
+            return;
+        }
+        data.hudCooldown(HUD_INTERVAL - 1);
+
+        Vec3 now = broom.position();
+        Vec3 last = data.hudLastPos();
+        data.hudLastPos(now);
+        // 位移是「上次刷新到现在」共 HUD_INTERVAL tick 的，换算成每秒要再乘 20 / HUD_INTERVAL。
+        double speed = last == null ? 0.0D : now.distanceTo(last) * 20.0D / HUD_INTERVAL;
+        String speedText = String.format("%.1f", speed);
+        double distance = now.distanceTo(target);
+        String eta = "--";
+        if (speed > 0.05D) {
+            int seconds = (int) Math.ceil(distance / speed);
+            eta = String.format("%d:%02d", seconds / 60, seconds % 60);
+        }
+        rider.displayClientMessage(Component.translatable("hud.maid_driver.status",
+                String.format("%.0f", distance), speedText, eta), true);
     }
 
     private static TickResult translateArrival(FlightCollision.Result currentSpace) {

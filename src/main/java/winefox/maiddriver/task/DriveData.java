@@ -194,6 +194,10 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
         private BlockPos pendingEyeDestination;
         /** 回收等待的截止游戏时间；0 表示没在等待（运行时，不写盘）。 */
         private long recoveryWaitUntil;
+        /** HUD 用的上一 tick 位置（运行时，不写盘）。 */
+        private Vec3 hudLastPos;
+        /** HUD 刷新倒计时（运行时，不写盘）。 */
+        private int hudCooldown;
 
         /** 方向缓存与脱困窗口只在服务端飞行期间使用。 */
         public FlightPilot flightPilot() {
@@ -350,6 +354,25 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             this.recoveryWaitUntil = Math.max(0L, value);
         }
 
+        /** HUD 用的上一 tick 位置（运行时，不写盘）。 */
+        @Nullable
+        public Vec3 hudLastPos() {
+            return this.hudLastPos;
+        }
+
+        public void hudLastPos(@Nullable Vec3 value) {
+            this.hudLastPos = value;
+        }
+
+        /** HUD 刷新倒计时（tick）。 */
+        public int hudCooldown() {
+            return this.hudCooldown;
+        }
+
+        public void hudCooldown(int value) {
+            this.hudCooldown = Math.max(0, value);
+        }
+
         public void blockedTicks(int value) {
             this.blockedTicks = Math.max(0, value);
         }
@@ -400,6 +423,8 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             this.followAge = 0;
             this.pendingEyeDestination = null;
             this.recoveryWaitUntil = 0;
+            this.hudLastPos = null;
+            this.hudCooldown = 0;
             this.phase = Phase.WAITING_BOARD;
         }
 
@@ -479,6 +504,8 @@ public final class DriveData implements TaskDataKey<DriveData.Data> {
             this.followAge = 0;
             this.pendingEyeDestination = null;
             this.recoveryWaitUntil = 0;
+            this.hudLastPos = null;
+            this.hudCooldown = 0;
             this.startGameTime = 0;
             this.phase = Phase.IDLE;
         }

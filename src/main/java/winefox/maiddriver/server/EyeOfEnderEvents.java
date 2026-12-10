@@ -32,8 +32,8 @@ import winefox.maiddriver.MaidDriverMod;
 public final class EyeOfEnderEvents {
     /** 连线短于这个距离说明末影之眼没飞出去（原地消失），不采信。 */
     private static final double MIN_TRAVEL = 4.0D;
-    /** 目的地延伸距离：太短会被沿途地形带偏，太长会把方向误差放大。 */
-    private static final int DISTANCE = 1024;
+    /** 目的地延伸距离：约等于「朝末影之眼指的方向一直飞」，超出世界边界也没关系。 */
+    private static final int DISTANCE = 100_000;
     /** 兜底：末影之眼正常 80 tick 内消失，超过这个 tick 数还活着就放弃跟踪。 */
     private static final int MAX_AGE = 400;
 
