@@ -33,7 +33,7 @@ Compass / Nature's Compass, or typed with /maiddriver set <x> <y> <z>.
 [[dependencies.${mod_id}]]
     modId="touhou_little_maid"
     mandatory=true
-    versionRange="[1.5.3,)"
+    versionRange="[1.4.0,)"
     ordering="NONE"
     side="BOTH"
 
