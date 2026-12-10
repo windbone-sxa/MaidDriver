@@ -102,10 +102,12 @@ jobs:
           environment: client
           java: 21
           changelog: |
-            NeoForge 1.21.1 移植版，功能与 1.20.1 的 1.1.0 一致。
+            NeoForge 1.21.1 移植版，功能与 Forge 1.20.1 版同步。
 
             - 代驾工作：骑魔理沙的扫帚，女仆坐后座接管导航
-            - 目的地：原版地图 / 藏宝图（Shift + 右键）、扔出的末影之眼、/maiddriver 命令
+            - 目的地：原版地图 / 藏宝图（Shift + 右键）、扔出的末影之眼（按指向延伸 100000 格）、/maiddriver 命令
+            - 新增 /maiddriver death：飞往上次死亡点
+            - 新增飞行 HUD：剩余距离 / 速度 / 预计到达
             - 联动：Xaero 世界地图、JourneyMap、Diorama、探险者指南针、自然罗盘
             - /maiddriver structure|biome|poi 直接调用原版 locate 的查找内核
           fail-mode: warn
