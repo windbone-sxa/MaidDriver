@@ -49,5 +49,9 @@
   "button.maid_driver.navigate_here": "导航去此处",
   "button.maid_driver.tooltip": "让处于「代驾」工作的女仆导航到此处（骑上扫帚后自动出发）",
   "xaero.maid_driver.set_destination": "设为代驾目的地",
-  "menu.maid_driver.set_destination": "设为代驾目的地"
+  "menu.maid_driver.set_destination": "设为代驾目的地",
+  "hud.maid_driver.status": "距离 %s 格 · 速度 %s 格/秒 · 预计 %s",
+  "message.maid_driver.death_point": "死亡点",
+  "message.maid_driver.no_death_point": "没有死亡点记录",
+  "message.maid_driver.death_point_other_dimension": "死亡点在 %s，不在当前维度，扫帚飞不过去"
 }

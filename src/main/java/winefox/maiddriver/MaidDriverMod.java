@@ -21,7 +21,7 @@ import winefox.maiddriver.server.MapDestinationEvents;
  *   <li>给车万女仆（Touhou Little Maid）新增工作「代驾」；</li>
  *   <li>玩家放下「魔理沙的扫帚」并骑上去，女仆会按 TLM 原版逻辑自动坐上后座；</li>
  *   <li>两人都在扫帚上之后，女仆接管导航飞向设定的目的地，落地后把扫帚控制权交还玩家；</li>
- *   <li>目的地来源：原版地图（Shift+右键）、扔出的末影之眼（按它指出的方向延伸到 1024 格外）、
+ *   <li>目的地来源：原版地图（Shift+右键）、扔出的末影之眼（按它指出的方向延伸到 100000 格外）、
  *       {@code /maiddriver set}。</li>
  * </ul>
  */
