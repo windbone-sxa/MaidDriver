@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "winefox.maiddriver.mixin.antiqueatlas",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "winefox.maiddriver.mixin.plugin.AntiqueAtlasMixinPlugin",
+  "mixins": [],
+  "client": [
+    "GuiAtlasMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

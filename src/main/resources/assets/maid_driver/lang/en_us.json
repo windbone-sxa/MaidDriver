@@ -51,6 +51,8 @@
   "xaero.maid_driver.set_destination": "Set as Chauffeur Destination",
   "menu.maid_driver.set_destination": "Set as Chauffeur destination",
   "hud.maid_driver.status": "%s blocks · %s b/s · ETA %s",
+  "message.maid_driver.atlas_destination": "Antique Atlas destination: %s, %s",
+  "message.maid_driver.map_click_hint": "Left-click teleport / Right-click navigate",
   "message.maid_driver.death_point": "death point",
   "message.maid_driver.no_death_point": "No death point recorded",
   "message.maid_driver.death_point_other_dimension": "Death point is in %s, a different dimension"

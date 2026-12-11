@@ -51,6 +51,8 @@
   "xaero.maid_driver.set_destination": "设为代驾目的地",
   "menu.maid_driver.set_destination": "设为代驾目的地",
   "hud.maid_driver.status": "距离 %s 格 · 速度 %s 格/秒 · 预计 %s",
+  "message.maid_driver.atlas_destination": "古式地图目的地：%s, %s",
+  "message.maid_driver.map_click_hint": "左键传送 / 右键导航",
   "message.maid_driver.death_point": "死亡点",
   "message.maid_driver.no_death_point": "没有死亡点记录",
   "message.maid_driver.death_point_other_dimension": "死亡点在 %s，不在当前维度，扫帚飞不过去"

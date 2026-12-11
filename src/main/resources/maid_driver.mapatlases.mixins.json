@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "winefox.maiddriver.mixin.mapatlases",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "winefox.maiddriver.mixin.plugin.MapAtlasesMixinPlugin",
+  "mixins": [],
+  "client": [
+    "MapWidgetMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -13,7 +13,7 @@
 
 **前置模组**：车万女仆 (Touhou Little Maid)，不限版本。
 
-可选联动（不装也能正常运行，同样不限版本）：Xaero 世界地图 / 小地图、旅行地图 JourneyMap、Diorama、探险者指南针、自然罗盘。
+可选联动（不装也能正常运行，同样不限版本）：Xaero 世界地图 / 小地图、旅行地图 JourneyMap、Diorama、地图册 Map Atlases、古式地图 Antique Atlas、探险者指南针、自然罗盘。
 
 ## 功能
 
