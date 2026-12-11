@@ -161,9 +161,14 @@ jobs:
 
       # mc-publish 的两步只负责 Modrinth / CurseForge，GitHub Release 的附件
       # 统一在这里补，保证一个 Release 上是两个 jar。
+      #
+      # 注意 GH_REPO：两个仓库都 checkout 到了 forge/ 与 neoforge/ 子目录，
+      # 仓库根本身不是 git 仓库，不给 gh 显式仓库的话它会报
+      # "fatal: not a git repository" 直接失败。
       - name: Attach both jars to the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release upload "${{ github.event.release.tag_name }}" \
             forge/build/libs/MaidDriver-forge-*.jar \
