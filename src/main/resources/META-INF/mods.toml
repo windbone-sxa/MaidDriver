@@ -38,6 +38,7 @@ Compass / Nature's Compass, or typed with /maiddriver set <x> <y> <z>.
     ordering="NONE"
     side="BOTH"
 
-# 联动模组（Xaero 世界地图 / JourneyMap / Diorama / 探险者指南针 / 自然罗盘）
+# 联动模组（Xaero 世界地图 / JourneyMap / Diorama / Map Atlases / Antique Atlas /
+# 探险者指南针 / 自然罗盘）
 # 一律不做依赖声明、也不限定版本：入口全部由代码在运行期探测
 # （mixin 插件查 classpath、指南针走反射），没装就静默跳过，装了任意版本都能用。
