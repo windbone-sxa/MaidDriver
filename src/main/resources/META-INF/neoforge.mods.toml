@@ -12,8 +12,9 @@ authors="${mod_authors}"
 description='''
 Adds the "Chauffeur" job to Touhou Little Maid.
 Ride Marisa's Broom with a maid on the back; she takes over navigation and flies you to the
-destination read from a vanilla map or treasure map (Shift + right-click), pointed to by a
-thrown Eye of Ender, or typed with /maiddriver set <x> <y> <z>.
+destination marked on Xaero's World Map, JourneyMap, Diorama, Map Atlases, Antique Atlas
+or Minimap | Compass Minimap, read from a vanilla map or treasure map (Shift + right-click),
+pointed to by a thrown Eye of Ender, or typed with /maiddriver set <x> <y> <z>.
 '''
 
 [[mixins]]
@@ -51,6 +52,6 @@ config="maid_driver.diorama.mixins.json"
     side="BOTH"
 
 # 联动模组（Xaero 世界地图 / JourneyMap / Diorama / Map Atlases / Antique Atlas /
-# 探险者指南针 / 自然罗盘）
+# Minimap | Compass Minimap / 探险者指南针 / 自然罗盘）
 # 一律不做依赖声明、也不限定版本：入口全部由代码在运行期探测
 # （mixin 插件查 classpath、指南针走反射），没装就静默跳过，装了任意版本都能用。
