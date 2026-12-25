@@ -75,15 +75,17 @@ def requiredLibs = [
         'xaeroworldmap-1.47.0.jar',
         'journeymap-api-2.0.0.jar',
         'diorama-0.11.0-forge-1.20.1.jar',
+        'compassminimap-forge-1.0.5-mc1.20.1.jar',
 ]
 def missingLibs = requiredLibs.findAll { !file("libs/${it}").exists() }
 if (!missingLibs.isEmpty()) {
     throw new GradleException("""
 缺少 libs/ 下的编译依赖：${missingLibs.join(', ')}
 
-这些是第三方 jar（车万女仆 / Xaero / 旅行地图 API / Diorama / Mixin），不随仓库分发。
+这些是第三方 jar（车万女仆 / Xaero / 旅行地图 API / Diorama / Compass Minimap / Mixin），不随仓库分发。
 请把它们放进 libs/ 后重新构建：
   - 车万女仆、Xaero 世界地图、Diorama：从 CurseForge / Modrinth 下载；
+  - Minimap | Compass Minimap：从 CurseForge 下载 1.0.5 的 Forge 1.20.1 版，重命名为 compassminimap-forge-1.0.5-mc1.20.1.jar；
   - 旅行地图 API：从 journeymap 的 jar 里取出 META-INF/jarjar/journeymap-api-*.jar，重命名为 journeymap-api-2.0.0.jar；
   - Mixin 0.8.5：https://maven.minecraftforge.net/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar
 """)
@@ -105,6 +107,9 @@ dependencies {
     // Diorama 地图：仅编译期（mixin 需要它的 MapScreen / MapMenu / MapLevel$Spot 类型）。
     // 运行时是软依赖：由 DioramaMixinPlugin + ModList.isLoaded("diorama") 守卫。
     compileOnly files('libs/diorama-0.11.0-forge-1.20.1.jar')
+    // Minimap | Compass Minimap：仅编译期（mixin 需要它的 WorldMapScreen / ContextMenu / Waypoint 类型）。
+    // 运行时是软依赖：由 CompassMinimapMixinPlugin 查 classpath 守卫，没装就整段跳过。
+    compileOnly files('libs/compassminimap-forge-1.0.5-mc1.20.1.jar')
 
     // 联动模组（Xaero 世界地图 / 探险者指南针 / 自然罗盘）刻意**不做编译期依赖**，
     // 全部通过反射 + Forge ScreenEvent 运行时探测，避免和「探险者指南针修改补丁」类冲突。
@@ -139,7 +144,7 @@ tasks.named('jar', Jar).configure {
                 'Implementation-Vendor'   : mod_authors,
                 'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
                 // 关键：Mixin 配置必须写进 MANIFEST，否则 mixin 不会被加载
-                'MixinConfigs': 'maid_driver.mixins.json,maid_driver.xaero.mixins.json,maid_driver.diorama.mixins.json,maid_driver.mapatlases.mixins.json,maid_driver.antiqueatlas.mixins.json'
+                'MixinConfigs': 'maid_driver.mixins.json,maid_driver.xaero.mixins.json,maid_driver.diorama.mixins.json,maid_driver.mapatlases.mixins.json,maid_driver.antiqueatlas.mixins.json,maid_driver.compassminimap.mixins.json'
         ])
     }
 

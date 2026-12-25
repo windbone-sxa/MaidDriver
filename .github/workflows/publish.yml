@@ -71,6 +71,8 @@ jobs:
             "https://cdn.modrinth.com/data/NcUtCpym/versions/KtEupJvB/xaeroworldmap-forge-1.20.1-1.47.0.jar"
           curl -fsSL -o libs/diorama-0.11.0-forge-1.20.1.jar \
             "https://cdn.modrinth.com/data/kwpTgbCk/versions/BSAYlEV2/diorama-0.11.0%2Bforge-1.20.1.jar"
+          curl -fsSL -o libs/compassminimap-forge-1.0.5-mc1.20.1.jar \
+            "https://edge.forgecdn.net/files/9581/052/compassminimap-forge-1.0.5-mc1.20.1.jar"
           curl -fsSL -o /tmp/journeymap.jar \
             "https://cdn.modrinth.com/data/lfHFW1mp/versions/ScfRaRCZ/journeymap-forge-1.20.1-6.0.8.jar"
           unzip -p /tmp/journeymap.jar 'META-INF/jarjar/journeymap-api-*.jar' > libs/journeymap-api-2.0.0.jar
@@ -104,6 +106,8 @@ jobs:
             "https://cdn.modrinth.com/data/NcUtCpym/versions/SnQ4SoDe/xaeroworldmap-neoforge-1.21.1-1.47.0.jar"
           curl -fsSL -o libs/diorama-0.13.0-neoforge-1.21.1.jar \
             "https://cdn.modrinth.com/data/kwpTgbCk/versions/z0hfNJpM/diorama-0.13.0%2Bneoforge-1.21.1.jar"
+          curl -fsSL -o libs/compassminimap-neoforge-1.0.5-mc1.21-1.21.1.jar \
+            "https://edge.forgecdn.net/files/9581/324/compassminimap-neoforge-1.0.5-mc1.21-1.21.1.jar"
           curl -fsSL -o /tmp/journeymap-nf.jar \
             "https://cdn.modrinth.com/data/lfHFW1mp/versions/qolm27Hq/journeymap-neoforge-1.21.1-6.0.11.jar"
           unzip -p /tmp/journeymap-nf.jar 'META-INF/jarjar/journeymap-api-*.jar' > libs/journeymap-api-2.0.0.jar
